@@ -193,7 +193,7 @@
   "movie": {
     "lookup": "Find movie metadata",
     "lookup-empty": "No movies matched this title.",
-    "validation-required": "Enter a title, select a genre and a duration between 1 and 400 minutes.",
+    "validation-required": "Enter a title, select a genre and a duration between 1 and 600 minutes.",
     "new-title": "New Movie",
     "edit-title": "Edit Movie",
     "title": "Title",

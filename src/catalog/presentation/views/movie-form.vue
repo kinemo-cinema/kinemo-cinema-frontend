@@ -86,7 +86,8 @@ const saveMovie = async () => {
     id: existing ? existing.getId() : null,
     title: form.value.title.trim(),
     durationMinutes: form.value.durationMinutes,
-    genreId: form.value.genreId,    status: existing ? existing.getStatusAsString() : 'ACTIVE',
+    genreId: form.value.genreId,
+    status: existing ? existing.getStatusAsString() : 'ACTIVE',
     originalMovieId: existing ? existing.getOriginalMovieId() : null,
     createdAt: existing ? existing.getCreatedAtFormated() : null,
     updatedAt: null,
@@ -94,7 +95,8 @@ const saveMovie = async () => {
   });
   if (isEdit.value) await updateMovie(movie); else await addMovie(movie);
   navigateBack();
-  } catch {  } finally {
+  } catch {
+  } finally {
     saving.value = false;
   }
 };

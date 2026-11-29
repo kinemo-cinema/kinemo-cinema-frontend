@@ -193,7 +193,7 @@
   "movie": {
     "lookup": "Buscar datos de la película",
     "lookup-empty": "No se encontraron películas con ese título.",
-    "validation-required": "Completa el título, elige un género y una duración entre 1 y 400 minutos.",
+    "validation-required": "Completa el título, elige un género y una duración entre 1 y 600 minutos.",
     "new-title": "Nueva Película",
     "edit-title": "Editar Película",
     "title": "Título",
