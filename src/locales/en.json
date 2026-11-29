@@ -191,6 +191,8 @@
     "confirm-delete": "Are you sure you want to delete \"{name}\"?"
   },
   "movie": {
+    "lookup": "Find movie metadata",
+    "lookup-empty": "No movies matched this title.",
     "validation-required": "Enter a title, select a genre and a duration between 1 and 400 minutes.",
     "new-title": "New Movie",
     "edit-title": "Edit Movie",
@@ -542,6 +544,23 @@
       "back-login": "Back to Sign In",
       "simulation": "No payment has been processed."
     }
+  },
+  "authentication": {
+    "signInTitle": "Welcome back",
+    "createTitle": "Create your account",
+    "description": "Manage your 4D cinema experience.",
+    "username": "Username or email",
+    "password": "Password",
+    "required": "Enter your username and password.",
+    "unavailable": "Unable to connect to the service. Try again.",
+    "hide": "Hide",
+    "show": "Show",
+    "wait": "Please wait…",
+    "signIn": "Sign in",
+    "create": "Create account",
+    "or": "OR",
+    "haveAccount": "Already have an account?",
+    "newAccount": "New to Kinemo?",
+    "accountDescription": "Use your account to access the cinema workspace."
   }
-
 }

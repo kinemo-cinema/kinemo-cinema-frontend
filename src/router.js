@@ -1,3 +1,4 @@
+import { getSession } from './iam/application/session.js';
 import {
     createRouter,
     createWebHistory
@@ -389,3 +390,16 @@ export const router =
         routes
 
     });
+router.beforeEach(to => {
+    const account = getSession();
+    if (!account && to.name !== 'sign-in') {
+        return { name: 'sign-in', query: { redirect: to.fullPath } };
+    }
+    if (account && to.name === 'sign-in') return '/dashboard';
+});
+
+window.addEventListener('kinemo-session-expired', () => {
+    if (router.currentRoute.value.name !== 'sign-in') {
+        router.replace({ name: 'sign-in', query: { redirect: router.currentRoute.value.fullPath } });
+    }
+});

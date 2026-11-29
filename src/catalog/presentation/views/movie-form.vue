@@ -5,6 +5,7 @@ import useCatalogStore from "../../application/catalog.store.js";
 import {computed, onMounted, ref} from "vue";
 import {Movie} from "../../domain/model/movie.entity.js";
 import {storeToRefs} from "pinia";
+import { BaseApi } from "../../../shared/infrastructure/base-api.js";
 
 const {t} = useI18n();
 const route = useRoute();
@@ -15,6 +16,32 @@ const {errors, genres} = storeToRefs(store);
 const {addMovie, updateMovie, fetchMovies, fetchGenres} = store;
 const saving = ref(false);
 const validationError = ref('');
+const suggestions = ref([]);
+const lookupBusy = ref(false);
+const lookupError = ref('');
+const catalog = new BaseApi();
+
+const findMovie = async () => {
+  if (lookupBusy.value || form.value.title.trim().length < 2) return;
+  lookupBusy.value = true;
+  lookupError.value = '';
+  try {
+    const response = await catalog.http.get('/movie-catalog/suggestions', { params: { term: form.value.title.trim() } });
+    suggestions.value = response.data;
+    if (!suggestions.value.length) lookupError.value = t('movie.lookup-empty');
+  } catch (error) {
+    lookupError.value = error.message;
+  } finally {
+    lookupBusy.value = false;
+  }
+};
+
+const selectSuggestion = suggestion => {
+  form.value.title = suggestion.title;
+  if (suggestion.durationMinutes >= 1 && suggestion.durationMinutes <= 600)
+    form.value.durationMinutes = suggestion.durationMinutes;
+  suggestions.value = [];
+};
 
 const form = ref({
   title: '',
@@ -36,24 +63,18 @@ onMounted(async () => {
   }
 });
 
-/**
- * Retrieves a movie by its ID from the store.
- * @param {number} id - The movie ID.
- * @returns {Movie|null} The movie or null if not found.
- */
+
 
 function getMovieById(id) {
   return store.getMovieById(id);
 }
 
-/**
- * Saves the tutorial by either adding or updating it.
- */
+
 
 const saveMovie = async () => {
   if (saving.value) return;
   validationError.value = '';
-  if (!form.value.title.trim() || !Number.isInteger(form.value.durationMinutes) || form.value.durationMinutes < 1 || form.value.durationMinutes > 400 || form.value.genreId === null) {
+  if (!form.value.title.trim() || !Number.isInteger(form.value.durationMinutes) || form.value.durationMinutes < 1 || form.value.durationMinutes > 600 || form.value.genreId === null) {
     validationError.value = t('movie.validation-required');
     return;
   }
@@ -65,26 +86,20 @@ const saveMovie = async () => {
     id: existing ? existing.getId() : null,
     title: form.value.title.trim(),
     durationMinutes: form.value.durationMinutes,
-    genreId: form.value.genreId,
-    // Preserve internal fields when editing; defaults when creating
-    status: existing ? existing.getStatusAsString() : 'ACTIVE',
+    genreId: form.value.genreId,    status: existing ? existing.getStatusAsString() : 'ACTIVE',
     originalMovieId: existing ? existing.getOriginalMovieId() : null,
     createdAt: existing ? existing.getCreatedAtFormated() : null,
-    updatedAt: null, // entity will default to now
+    updatedAt: null,
 
   });
   if (isEdit.value) await updateMovie(movie); else await addMovie(movie);
   navigateBack();
-  } catch {
-    // The store retains the server error so the form can display it.
-  } finally {
+  } catch {  } finally {
     saving.value = false;
   }
 };
 
-/**
- * Navigates back to the movies list.
- */
+
 const navigateBack = () => {
   router.push({name: 'catalog-movies'});
 };
@@ -96,6 +111,17 @@ const navigateBack = () => {
     <h1>{{ isEdit ? t('movie.edit-title') : t('movie.new-title') }}</h1>
 
     <form @submit.prevent="saveMovie">
+      <div v-if="!isEdit" class="mb-3">
+        <pv-button type="button" :label="t('movie.lookup')" :loading="lookupBusy"
+          :disabled="form.title.trim().length < 2 || lookupBusy" @click="findMovie" />
+        <p v-if="lookupError" role="alert">{{ lookupError }}</p>
+        <ul v-if="suggestions.length">
+          <li v-for="suggestion in suggestions" :key="suggestion.sourceUrl || suggestion.title">
+            <button type="button" @click="selectSuggestion(suggestion)">{{ suggestion.title }}</button>
+            <a v-if="suggestion.sourceUrl" :href="suggestion.sourceUrl" target="_blank" rel="noopener noreferrer">iTunes</a>
+          </li>
+        </ul>
+      </div>
       <div class="field mb-3">
         <label for="title">{{ t('movie.title') }}</label>
         <pv-input-text
@@ -113,7 +139,7 @@ const navigateBack = () => {
             type="number"
             class="p-inputtext p-component w-full"
             min="1"
-            max="400"
+            max="600"
             step="1"
             required/>
       </div>

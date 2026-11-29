@@ -1,5 +1,7 @@
 <script setup lang="js">
 import { ref } from "vue";
+import { AuthenticationApi } from "../../../iam/infrastructure/authentication-api.js";
+import { getSession } from "../../../iam/application/session.js";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 
@@ -38,12 +40,12 @@ const toggleUserMenu = (event) => {
 };
 
 
-const logout = () => {
-  localStorage.removeItem(
-      "kinemo-authenticated"
-  );
-
-  router.push("/");
+const logout = async () => {
+  try {
+    await new AuthenticationApi().signOut();
+  } finally {
+    router.replace("/");
+  }
 };
 </script>
 
@@ -158,7 +160,7 @@ const logout = () => {
             <div class="user-menu-header">
 
               <span class="user-menu-name">
-                Kinemo User
+                {{ getSession()?.username }}
               </span>
 
               <span class="user-menu-role">

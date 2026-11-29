@@ -191,6 +191,8 @@
     "confirm-delete": "¿Seguro que quieres eliminar \"{name}\"?"
   },
   "movie": {
+    "lookup": "Buscar datos de la película",
+    "lookup-empty": "No se encontraron películas con ese título.",
     "validation-required": "Completa el título, elige un género y una duración entre 1 y 400 minutos.",
     "new-title": "Nueva Película",
     "edit-title": "Editar Película",
@@ -542,5 +544,23 @@
       "back-login": "Volver al inicio de sesión",
       "simulation": "No se ha procesado ningún pago."
     }
+  },
+  "authentication": {
+    "signInTitle": "Bienvenido de nuevo",
+    "createTitle": "Crea tu cuenta",
+    "description": "Administra tu experiencia de cine 4D.",
+    "username": "Usuario o correo",
+    "password": "Contraseña",
+    "required": "Ingresa tu usuario y contraseña.",
+    "unavailable": "No se pudo conectar al servicio. Inténtalo de nuevo.",
+    "hide": "Ocultar",
+    "show": "Mostrar",
+    "wait": "Espera…",
+    "signIn": "Iniciar sesión",
+    "create": "Crear cuenta",
+    "or": "O",
+    "haveAccount": "¿Ya tienes una cuenta?",
+    "newAccount": "¿Eres nuevo en Kinemo?",
+    "accountDescription": "Usa tu cuenta para acceder al espacio de trabajo del cine."
   }
 }
