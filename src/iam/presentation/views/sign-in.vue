@@ -45,14 +45,14 @@ const goToSubscription = () => {
 <template>
   <div class="login-page">
 
-    
+
     <header class="login-header">
       <div class="brand">
         Kinemo<span class="brand-dot">•</span>
       </div>
     </header>
 
-    
+
     <main class="login-content">
 
       <section class="login-card">
@@ -69,7 +69,7 @@ const goToSubscription = () => {
 
         <form @submit.prevent="signIn">
 
-          
+
           <div class="form-group">
             <label for="email">{{ t('authentication.username') }}</label>
 
@@ -82,7 +82,7 @@ const goToSubscription = () => {
             />
           </div>
 
-          
+
           <div class="form-group">
             <div class="password-label">
               <label for="password">{{ t('authentication.password') }}</label>
@@ -114,7 +114,7 @@ const goToSubscription = () => {
             {{ errorMessage }}
           </p>
 
-          
+
           <button
               type="submit"
               class="sign-in-button" :disabled="busy" :aria-busy="busy"
@@ -124,14 +124,14 @@ const goToSubscription = () => {
 
         </form>
 
-        
+
         <div class="separator">
           <span></span>
           <p>{{ t('authentication.or') }}</p>
           <span></span>
         </div>
 
-        
+
         <div class="subscription-section">
           <p class="new-user">
             {{ t(creatingAccount ? 'authentication.haveAccount' : 'authentication.newAccount') }}
