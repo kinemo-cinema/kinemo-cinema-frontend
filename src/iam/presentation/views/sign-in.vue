@@ -67,6 +67,7 @@ const goToSubscription = () => {
           </p>
         </div>
 
+        <p v-if="route.query.passwordChanged === '1'" role="status">{{ t('passwordChange.success') }}</p>
         <form @submit.prevent="signIn">
 
 

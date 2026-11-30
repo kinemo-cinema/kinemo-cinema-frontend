@@ -126,6 +126,7 @@ const SubscriptionLayout = () =>
 ========================================================= */
 
 const routes = [
+    { path: '/account/password', component: AppLayout, children: [{ path: '', component: () => import('./iam/presentation/views/change-password.vue') }] },
     { path: '/manager-setup', name: 'manager-setup', component: () => import('./iam/presentation/views/manager-setup.vue') },
     { path: '/users', component: AppLayout, children: [{ path: '', component: () => import('./iam/presentation/views/users.vue') }] },
     { path: '/analytics', component: AppLayout, children: [{ path: '', component: () => import('./shared/presentation/views/connected-analytics.vue') }] },

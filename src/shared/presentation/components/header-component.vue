@@ -176,6 +176,9 @@ const logout = async () => {
           <template #end>
 
             <div class="user-menu-footer">
+              <button type="button" class="user-menu-item" @click="router.push('/account/password')">
+                {{ t('passwordChange.title') }}
+              </button>
 
               <button
                   type="button"

@@ -563,5 +563,16 @@
     "newAccount": "New to Kinemo?",
     "accountDescription": "Use your account to access the cinema workspace."
   },
-  "accounts": {"title":"Accounts","description":"Personal technician accounts. The manager account is reserved and unique.","role":"Role"}
+  "accounts": {"title":"Accounts","description":"Personal technician accounts. The manager account is reserved and unique.","role":"Role"},
+  "passwordChange": {
+  "description": "Enter your current password. Saving the new password signs you out of every session.",
+  "confirm": "Confirm new password",
+  "success": "Password updated. Sign in with your new password.",
+  "title": "Change password",
+  "save": "Save new password",
+  "new": "New password",
+  "requirements": "Use a different password with at least 10 characters and at most 72 UTF-8 bytes.",
+  "mismatch": "The new passwords do not match.",
+  "current": "Current password"
+}
 }

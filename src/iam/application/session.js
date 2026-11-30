@@ -35,6 +35,7 @@ export function isManager() {
 }
 
 export function canAccessPage(path) {
+    if (path === '/account/password') return true;
     if (!isManager() && path === '/room-readiness/rooms/new') return false;
     return isManager() || /^\/(dashboard|room-readiness|seat-allocation|execution|maintenance|profile\/technician)(\/|$)/.test(path);
 }
