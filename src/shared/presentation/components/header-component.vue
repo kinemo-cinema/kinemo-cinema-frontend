@@ -1,7 +1,7 @@
 <script setup lang="js">
 import { ref } from "vue";
 import { AuthenticationApi } from "../../../iam/infrastructure/authentication-api.js";
-import { getSession } from "../../../iam/application/session.js";
+import { getSession, isManager } from "../../../iam/application/session.js";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 
@@ -113,6 +113,7 @@ const logout = async () => {
             type="button"
             class="nav-link"
             @click="router.push('/analytics')"
+            v-if="isManager()"
         >
           {{ t("header.nav.analytics") }}
 
@@ -164,7 +165,7 @@ const logout = async () => {
               </span>
 
               <span class="user-menu-role">
-                Cinema Management
+                {{ t(getSession()?.role === 'Manager' ? 'roles.manager.title' : 'roles.technician.title') }}
               </span>
 
             </div>
@@ -180,6 +181,7 @@ const logout = async () => {
                   type="button"
                   class="user-menu-item"
                   @click="goToSubscription"
+                  v-if="isManager()"
               >
 
                 <i class="pi pi-credit-card"></i>
@@ -188,6 +190,10 @@ const logout = async () => {
 
               </button>
 
+
+              <button v-if="isManager()" type="button" class="user-menu-item" @click="router.push('/users')">
+                {{ t('accounts.title') }}
+              </button>
 
               <button
                   type="button"
