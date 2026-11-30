@@ -139,8 +139,7 @@ const goToSubscription = () => {
           </p>
 
           <p class="subscription-description">
-            Choose a plan and start managing your
-            4D cinema with Kinemo.
+            {{ t('authentication.accountDescription') }}
           </p>
 
           <button
