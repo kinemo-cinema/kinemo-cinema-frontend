@@ -14,23 +14,39 @@ const showPassword = ref(false)
 const errorMessage = ref('')
 const busy = ref(false)
 const creatingAccount = ref(false)
+const needsReload = ref(false)
+const reloadPage = () => window.location.reload()
 
 const signIn = async () => {
   if (busy.value) return
   errorMessage.value = ''
+  needsReload.value = false
   if (!email.value.trim() || !password.value) {
     errorMessage.value = t('authentication.required')
     return
   }
   busy.value = true
+  let authenticated = false
   try {
     if (creatingAccount.value) await api.signUp(email.value.trim(), password.value)
     else await api.signIn(email.value.trim(), password.value)
+    authenticated = true
     const destination = route.query.redirect
     await router.replace(typeof destination === 'string' && destination.startsWith('/') &&
       !destination.startsWith('//') && destination !== '/' ? destination : '/dashboard')
   } catch (error) {
-    errorMessage.value = error.response ? error.message : t('authentication.unavailable')
+    if (authenticated) {
+      needsReload.value = true
+      errorMessage.value = t('authentication.pageUnavailable')
+    } else if (error.accountCreated) {
+      creatingAccount.value = false
+      errorMessage.value = t('authentication.createdSignIn')
+    } else if (creatingAccount.value && !error.response) {
+      creatingAccount.value = false
+      errorMessage.value = t('authentication.registrationUnconfirmed')
+    } else {
+      errorMessage.value = error.response ? error.message : t('authentication.unavailable')
+    }
   } finally {
     busy.value = false
   }
@@ -65,10 +81,13 @@ const goToSubscription = () => {
           <p>
             {{ t('authentication.description') }}
           </p>
+
         </div>
 
         <p v-if="route.query.passwordChanged === '1'" role="status">{{ t('passwordChange.success') }}</p>
         <form @submit.prevent="signIn">
+
+          <p v-if="busy" role="status">{{ t('authentication.connecting') }}</p>
 
 
           <div class="form-group">
@@ -114,6 +133,10 @@ const goToSubscription = () => {
           >
             {{ errorMessage }}
           </p>
+
+          <button v-if="needsReload" type="button" class="sign-in-button" @click="reloadPage">
+            {{ t('authentication.reload') }}
+          </button>
 
 
           <button

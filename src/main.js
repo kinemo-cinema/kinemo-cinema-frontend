@@ -1,4 +1,5 @@
 import { createApp } from 'vue'
+import { recoverPageVersion } from './shared/infrastructure/recover-page-version.js'
 import './style.css'
 import App from './app.vue'
 import i18n from "./i18n.js";
@@ -24,6 +25,7 @@ import {
 } from "primevue";
 
 const primeUiLicenseKey = import.meta.env.VITE_PRIME_UI_LICENSE_KEY;
+window.addEventListener('vite:preloadError', event => recoverPageVersion(event));
 /**
  * Application composition root.
  *
