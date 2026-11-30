@@ -126,6 +126,7 @@ const SubscriptionLayout = () =>
 ========================================================= */
 
 const routes = [
+    { path: '/manager-setup', name: 'manager-setup', component: () => import('./iam/presentation/views/manager-setup.vue') },
     { path: '/users', component: AppLayout, children: [{ path: '', component: () => import('./iam/presentation/views/users.vue') }] },
     { path: '/analytics', component: AppLayout, children: [{ path: '', component: () => import('./shared/presentation/views/connected-analytics.vue') }] },
     { path: '/subscriptions/manage', component: AppLayout, children: [{ path: '', component: () => import('./subscription/presentation/views/connected-subscriptions.vue') }] },
@@ -393,6 +394,7 @@ export const router =
 
     });
 router.beforeEach(async to => {
+    if (to.name === 'manager-setup') return;
     let account = getSession();
     if (account) {
         try { account = await new AuthenticationApi().refreshAccount(); }

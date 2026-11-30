@@ -563,5 +563,5 @@
     "newAccount": "New to Kinemo?",
     "accountDescription": "Use your account to access the cinema workspace."
   },
-  "accounts": {"title":"Accounts and permissions","description":"New accounts are technicians. Only a manager can change another account role.","role":"Role"}
+  "accounts": {"title":"Accounts","description":"Personal technician accounts. The manager account is reserved and unique.","role":"Role"}
 }

@@ -563,5 +563,5 @@
     "newAccount": "¿Eres nuevo en Kinemo?",
     "accountDescription": "Usa tu cuenta para acceder al espacio de trabajo del cine."
   },
-  "accounts": {"title":"Cuentas y permisos","description":"Las cuentas nuevas son de técnico. Solo un gerente puede cambiar el rol de otra cuenta.","role":"Rol"}
+  "accounts": {"title":"Cuentas","description":"Cuentas personales de técnicos. La cuenta del gerente está reservada y es única.","role":"Rol"}
 }
