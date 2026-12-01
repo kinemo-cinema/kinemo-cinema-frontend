@@ -1,13 +1,14 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { AuthenticationApi } from '../../infrastructure/authentication-api.js'
 
 const router = useRouter()
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const api = new AuthenticationApi()
+
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
@@ -15,25 +16,45 @@ const errorMessage = ref('')
 const busy = ref(false)
 const creatingAccount = ref(false)
 const needsReload = ref(false)
+
+const isSpanish = computed(() => locale.value.startsWith('es'))
+const tr = (es, en) => isSpanish.value ? es : en
+
 const reloadPage = () => window.location.reload()
 
 const signIn = async () => {
   if (busy.value) return
+
   errorMessage.value = ''
   needsReload.value = false
+
   if (!email.value.trim() || !password.value) {
     errorMessage.value = t('authentication.required')
     return
   }
+
   busy.value = true
   let authenticated = false
+
   try {
-    if (creatingAccount.value) await api.signUp(email.value.trim(), password.value)
-    else await api.signIn(email.value.trim(), password.value)
+    if (creatingAccount.value) {
+      await api.signUp(email.value.trim(), password.value)
+    } else {
+      await api.signIn(email.value.trim(), password.value)
+    }
+
     authenticated = true
+
     const destination = route.query.redirect
-    await router.replace(typeof destination === 'string' && destination.startsWith('/') &&
-      !destination.startsWith('//') && destination !== '/' ? destination : '/dashboard')
+
+    await router.replace(
+        typeof destination === 'string' &&
+        destination.startsWith('/') &&
+        !destination.startsWith('//') &&
+        destination !== '/'
+            ? destination
+            : '/dashboard'
+    )
   } catch (error) {
     if (authenticated) {
       needsReload.value = true
@@ -45,528 +66,613 @@ const signIn = async () => {
       creatingAccount.value = false
       errorMessage.value = t('authentication.registrationUnconfirmed')
     } else {
-      errorMessage.value = error.response ? error.message : t('authentication.unavailable')
+      errorMessage.value = error.response
+          ? error.message
+          : t('authentication.unavailable')
     }
   } finally {
     busy.value = false
   }
 }
 
-const goToSubscription = () => {
+const toggleAccount = () => {
   creatingAccount.value = !creatingAccount.value
   errorMessage.value = ''
+  password.value = ''
+  showPassword.value = false
+  needsReload.value = false
+}
+
+const goToSubscription = () => {
+  router.push('/subscriptions')
 }
 </script>
 
 <template>
   <div class="login-page">
-
-
-    <header class="login-header">
-      <div class="brand">
-        Kinemo<span class="brand-dot">•</span>
-      </div>
-    </header>
-
-
     <main class="login-content">
-
       <section class="login-card">
-
         <div class="login-heading">
-          <div class="logo-icon">K</div>
+          <div class="brand">Kinemo<span>.</span></div>
 
-          <h1>{{ t(creatingAccount ? 'authentication.createTitle' : 'authentication.signInTitle') }}</h1>
+          <h1>
+            {{
+              creatingAccount
+                  ? tr('Crea tu cuenta', 'Create your account')
+                  : tr('Iniciar sesión', 'Sign in')
+            }}
+          </h1>
 
           <p>
-            {{ t('authentication.description') }}
+            {{
+              creatingAccount
+                  ? tr(
+                      'Accede a las herramientas operativas de Kinemo.',
+                      'Access Kinemo’s operational tools.'
+                  )
+                  : tr(
+                      'Gestiona la experiencia de tu cine.',
+                      'Manage your cinema experience.'
+                  )
+            }}
           </p>
-
         </div>
 
-        <p v-if="route.query.passwordChanged === '1'" role="status">{{ t('passwordChange.success') }}</p>
+        <div v-if="creatingAccount" class="account-info">
+          <i class="pi pi-wrench"></i>
+          <div>
+            <strong>
+              {{ tr('Cuenta de técnico', 'Technician account') }}
+            </strong>
+            <p>
+              {{
+                tr(
+                    'Registro para el personal técnico y operativo.',
+                    'Registration for technical and operational staff.'
+                )
+              }}
+            </p>
+          </div>
+        </div>
+
+        <p
+            v-if="route.query.passwordChanged === '1'"
+            class="success-message"
+            role="status"
+        >
+          {{ t('passwordChange.success') }}
+        </p>
+
         <form @submit.prevent="signIn">
-
-          <p v-if="busy" role="status">{{ t('authentication.connecting') }}</p>
-
-
           <div class="form-group">
-            <label for="email">{{ t('authentication.username') }}</label>
+            <label for="email">
+              {{ t('authentication.username') }}
+            </label>
 
-            <input
-                id="email"
-                v-model="email"
-                type="text"
-                :placeholder="t('authentication.username')"
-                autocomplete="username" required maxlength="100"
-            />
+            <div class="input-wrapper">
+              <i class="pi pi-user input-icon"></i>
+
+              <input
+                  id="email"
+                  v-model="email"
+                  type="text"
+                  :placeholder="tr('Ingresa tu usuario', 'Enter your username')"
+                  autocomplete="username"
+                  required
+                  maxlength="100"
+                  :disabled="busy"
+              />
+            </div>
           </div>
 
-
           <div class="form-group">
-            <div class="password-label">
-              <label for="password">{{ t('authentication.password') }}</label>
-            </div>
+            <label for="password">
+              {{ t('authentication.password') }}
+            </label>
 
-            <div class="password-input">
+            <div class="input-wrapper password-input">
+              <i class="pi pi-lock input-icon"></i>
+
               <input
                   id="password"
                   v-model="password"
                   :type="showPassword ? 'text' : 'password'"
-                  :placeholder="t('authentication.password')"
-                  :autocomplete="creatingAccount ? 'new-password' : 'current-password'" required :minlength="creatingAccount ? 10 : undefined" maxlength="72"
+                  :placeholder="tr('Ingresa tu contraseña', 'Enter your password')"
+                  :autocomplete="creatingAccount ? 'new-password' : 'current-password'"
+                  required
+                  :minlength="creatingAccount ? 10 : undefined"
+                  maxlength="72"
+                  :disabled="busy"
               />
 
               <button
                   type="button"
                   class="show-password"
+                  :aria-label="t(showPassword ? 'authentication.hide' : 'authentication.show')"
                   @click="showPassword = !showPassword"
               >
-                {{ t(showPassword ? 'authentication.hide' : 'authentication.show') }}
+                <i :class="showPassword ? 'pi pi-eye-slash' : 'pi pi-eye'"></i>
               </button>
             </div>
+
+            <small v-if="creatingAccount" class="password-hint">
+              {{
+                tr(
+                    'Utiliza al menos 10 caracteres.',
+                    'Use at least 10 characters.'
+                )
+              }}
+            </small>
           </div>
 
           <p
               v-if="errorMessage"
-              class="error-message" role="alert"
+              class="error-message"
+              role="alert"
           >
             {{ errorMessage }}
           </p>
 
-          <button v-if="needsReload" type="button" class="sign-in-button" @click="reloadPage">
+          <p v-if="busy" class="status-message" role="status">
+            {{ t('authentication.connecting') }}
+          </p>
+
+          <button
+              v-if="needsReload"
+              type="button"
+              class="sign-in-button"
+              @click="reloadPage"
+          >
             {{ t('authentication.reload') }}
           </button>
 
-
           <button
+              v-else
               type="submit"
-              class="sign-in-button" :disabled="busy" :aria-busy="busy"
+              class="sign-in-button"
+              :disabled="busy"
+              :aria-busy="busy"
           >
-            {{ t(busy ? 'authentication.wait' : creatingAccount ? 'authentication.create' : 'authentication.signIn') }}
-          </button>
+            <i v-if="busy" class="pi pi-spin pi-spinner"></i>
 
+            {{
+              t(
+                  busy
+                      ? 'authentication.wait'
+                      : creatingAccount
+                          ? 'authentication.create'
+                          : 'authentication.signIn'
+              )
+            }}
+          </button>
         </form>
 
+        <div class="separator"></div>
 
-        <div class="separator">
-          <span></span>
-          <p>{{ t('authentication.or') }}</p>
-          <span></span>
+        <div class="account-section">
+          <template v-if="!creatingAccount">
+            <p>
+              {{ tr('¿Eres técnico de un cine?', 'Are you a cinema technician?') }}
+            </p>
+
+            <button
+                type="button"
+                class="secondary-button"
+                :disabled="busy || needsReload"
+                @click="toggleAccount"
+            >
+              {{ tr('Crear una cuenta', 'Create an account') }}
+            </button>
+          </template>
+
+          <template v-else>
+            <p>
+              {{ tr('¿Ya tienes una cuenta?', 'Already have an account?') }}
+            </p>
+
+            <button
+                type="button"
+                class="secondary-button"
+                :disabled="busy || needsReload"
+                @click="toggleAccount"
+            >
+              {{ tr('Volver a iniciar sesión', 'Back to sign in') }}
+            </button>
+          </template>
         </div>
 
+        <div class="separator"></div>
 
         <div class="subscription-section">
-          <p class="new-user">
-            {{ t(creatingAccount ? 'authentication.haveAccount' : 'authentication.newAccount') }}
-          </p>
-
-          <p class="subscription-description">
-            {{ t('authentication.accountDescription') }}
+          <p>
+            {{
+              tr(
+                  '¿Quieres implementar Kinemo en tu cine?',
+                  'Want to bring Kinemo to your cinema?'
+              )
+            }}
           </p>
 
           <button
+              type="button"
               class="subscription-button"
+              :disabled="busy || needsReload"
               @click="goToSubscription"
           >
-            {{ t(creatingAccount ? 'authentication.signIn' : 'authentication.create') }}
-            <span>→</span>
+            {{ tr('Explorar planes de suscripción', 'Explore subscription plans') }}
+            <i class="pi pi-arrow-right"></i>
+          </button>
+        </div>
+      </section>
+
+      <footer class="login-footer">
+        <div class="language-options">
+          <button
+              type="button"
+              :class="{ active: isSpanish }"
+              @click="locale = 'es'"
+          >
+            Español
+          </button>
+
+          <span>·</span>
+
+          <button
+              type="button"
+              :class="{ active: !isSpanish }"
+              @click="locale = 'en'"
+          >
+            English
           </button>
         </div>
 
-      </section>
-
+        <p>© 2026 Kinemo. 4D Cinema Technology.</p>
+      </footer>
     </main>
-
-    <footer class="login-footer">
-      <p>© 2026 Kinemo. 4D Cinema Technology.</p>
-    </footer>
-
   </div>
 </template>
 
 <style scoped>
-
 .login-page {
   width: 100%;
   min-height: 100vh;
-
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background:
       radial-gradient(
-          circle at 50% 15%,
-          rgba(139, 92, 246, 0.12),
-          transparent 35%
+          ellipse at 50% 25%,
+          rgba(139, 92, 246, 0.09),
+          transparent 50%
       ),
-      #0e0f17;
-
-  color: #ffffff;
+      #10111b;
+  color: #f4f4f7;
   font-family: Inter, Arial, sans-serif;
-
-  display: flex;
-  flex-direction: column;
 }
-
-/* HEADER */
-
-.login-header {
-  height: 72px;
-  padding: 0 48px;
-
-  display: flex;
-  align-items: center;
-
-  border-bottom: 1px solid #2d2f45;
-}
-
-.brand {
-  color: #34d6b0;
-  font-size: 23px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-}
-
-.brand-dot {
-  color: #8b5cf6;
-  margin-left: 3px;
-}
-
-/* CONTENT */
 
 .login-content {
-  flex: 1;
-
+  width: 100%;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: center;
-
-  padding: 48px 20px;
+  justify-content: center;
+  padding: 32px 16px;
+  box-sizing: border-box;
 }
-
-/* CARD */
 
 .login-card {
   width: 100%;
-  max-width: 440px;
-
-  padding: 38px;
-
-  background: rgba(22, 23, 30, 0.96);
-
-  border: 1px solid #2d2f45;
+  max-width: 390px;
+  padding: 30px;
+  box-sizing: border-box;
+  background: #191a27;
+  border: 1px solid #303040;
   border-radius: 16px;
-
-  box-shadow:
-      0 25px 70px rgba(0, 0, 0, 0.35),
-      0 0 40px rgba(139, 92, 246, 0.05);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.2);
 }
-
-/* TITLE */
 
 .login-heading {
   text-align: center;
-  margin-bottom: 32px;
+  margin-bottom: 26px;
 }
 
-.logo-icon {
-  width: 46px;
-  height: 46px;
+.brand {
+  color: #b49afa;
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -1px;
+  margin-bottom: 22px;
+}
 
-  margin: 0 auto 18px;
-
-  display: flex;
-  justify-content: center;
-  align-items: center;
-
-  border-radius: 12px;
-
-  background: linear-gradient(
-      135deg,
-      #8b5cf6,
-      #6d3df0
-  );
-
-  font-size: 21px;
-  font-weight: 800;
-
-  box-shadow: 0 0 25px rgba(139, 92, 246, 0.25);
+.brand span {
+  color: #2dd4bf;
 }
 
 .login-heading h1 {
   margin: 0;
-
-  font-size: 28px;
-  font-weight: 700;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.4px;
 }
 
 .login-heading p {
   margin: 9px 0 0;
-
-  color: #94a3b8;
-  font-size: 14px;
+  color: #9d9daf;
+  font-size: 13px;
   line-height: 1.6;
 }
 
-/* FORM */
-
 .form-group {
-  margin-bottom: 22px;
+  margin-bottom: 18px;
+  text-align: left;
 }
 
 .form-group label {
   display: block;
-
   margin-bottom: 8px;
-
-  color: #d8d8df;
-
-  font-size: 13px;
+  color: #d9d9e4;
+  font-size: 12px;
   font-weight: 600;
+}
+
+.input-wrapper {
+  position: relative;
+}
+
+.input-icon {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #89899e;
+  font-size: 13px;
+  pointer-events: none;
 }
 
 .form-group input {
   width: 100%;
-  height: 48px;
-
+  height: 44px;
+  padding: 0 12px 0 36px;
   box-sizing: border-box;
-
-  padding: 0 14px;
-
-  color: #ffffff;
-
-  background: #101118;
-
-  border: 1px solid #343644;
+  background: #12131e;
+  border: 1px solid #39394c;
   border-radius: 8px;
-
+  color: #f4f4f7;
   outline: none;
-
   font-family: inherit;
-  font-size: 14px;
-
-  transition: 0.2s ease;
+  font-size: 13px;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .form-group input::placeholder {
-  color: #646675;
+  color: #85859a;
 }
 
 .form-group input:focus {
-  border-color: #8b5cf6;
-
-  box-shadow:
-      0 0 0 3px rgba(139, 92, 246, 0.12);
-}
-
-/* PASSWORD */
-
-.password-label {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.forgot-button {
-  padding: 0;
-  margin-bottom: 8px;
-
-  color: #a78bfa;
-
-  background: transparent;
-  border: none;
-
-  font-size: 12px;
-
-  cursor: pointer;
-}
-
-.forgot-button:hover {
-  color: #c4b5fd;
-}
-
-.password-input {
-  position: relative;
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
 }
 
 .password-input input {
-  padding-right: 65px;
+  padding-right: 42px;
 }
 
 .show-password {
   position: absolute;
-
-  right: 14px;
   top: 50%;
-
+  right: 12px;
   transform: translateY(-50%);
-
-  color: #a78bfa;
-
+  padding: 4px;
+  color: #9393a8;
   background: transparent;
   border: none;
-
-  font-size: 12px;
-  font-weight: 600;
-
   cursor: pointer;
 }
 
-/* ERROR */
-
-.error-message {
-  padding: 10px 12px;
-
-  color: #fca5a5;
-
-  background: rgba(239, 68, 68, 0.08);
-
-  border: 1px solid rgba(239, 68, 68, 0.2);
-  border-radius: 8px;
-
-  font-size: 12px;
+.show-password:hover {
+  color: #c4b5fd;
 }
-
-/* BUTTON */
 
 .sign-in-button {
   width: 100%;
-  height: 48px;
-
-  margin-top: 4px;
-
-  color: white;
-
-  background: #8b5cf6;
-
-  border: none;
-  border-radius: 8px;
-
-  font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-
-  cursor: pointer;
-
-  transition: 0.2s ease;
-}
-
-.sign-in-button:hover {
-  background: #7c4df1;
-
-  transform: translateY(-1px);
-
-  box-shadow:
-      0 8px 25px rgba(139, 92, 246, 0.25);
-}
-
-/* SEPARATOR */
-
-.separator {
+  min-height: 44px;
   display: flex;
   align-items: center;
-  gap: 13px;
-
-  margin: 27px 0 23px;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 10px;
+  color: #ffffff;
+  background: #7955c7;
+  border: none;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
 }
 
-.separator span {
+.sign-in-button:hover:not(:disabled) {
+  background: #8966d7;
+}
+
+.separator {
   height: 1px;
-  flex: 1;
-
-  background: #2d2f45;
+  background: #303040;
+  margin: 22px 0;
 }
 
-.separator p {
-  margin: 0;
-
-  color: #686a78;
-
-  font-size: 10px;
-  font-weight: 700;
-}
-
-/* SUBSCRIPTION */
-
+.account-section,
 .subscription-section {
   text-align: center;
 }
 
-.new-user {
-  margin: 0 0 5px;
-
-  color: #ffffff;
-
-  font-size: 15px;
-  font-weight: 700;
+.account-section p,
+.subscription-section p {
+  margin: 0 0 12px;
+  color: #a6a6b8;
+  font-size: 12px;
+  line-height: 1.6;
 }
 
-.subscription-description {
-  max-width: 310px;
+.secondary-button {
+  width: 100%;
+  min-height: 39px;
+  padding: 9px 12px;
+  color: #c4b5fd;
+  background: transparent;
+  border: 1px solid #62518b;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+}
 
-  margin: 0 auto 17px;
-
-  color: #94a3b8;
-
-  font-size: 13px;
-  line-height: 1.5;
+.secondary-button:hover:not(:disabled) {
+  background: rgba(139, 92, 246, 0.1);
 }
 
 .subscription-button {
-  color: #a78bfa;
-
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0;
   background: transparent;
   border: none;
-
+  color: #b49afa;
   font-family: inherit;
-  font-size: 14px;
-  font-weight: 700;
-
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
 }
 
-.subscription-button span {
-  margin-left: 4px;
-
-  transition: margin-left 0.2s ease;
+.subscription-button i {
+  font-size: 10px;
 }
 
 .subscription-button:hover {
-  color: #c4b5fd;
+  color: #ddd0ff;
 }
 
-.subscription-button:hover span {
-  margin-left: 9px;
-}
-
-/* FOOTER */
-
-.login-footer {
-  padding: 22px;
-
+.account-info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 22px;
+  padding: 12px;
+  background: rgba(45, 212, 191, 0.06);
+  border: 1px solid #31534f;
+  border-radius: 8px;
+  color: #5eead4;
   text-align: center;
+}
 
-  color: #646675;
+.account-info strong {
+  font-size: 12px;
+  font-weight: 600;
+}
 
+.account-info p {
+  margin: 4px 0 0;
+  color: #a6b9b8;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.password-hint {
+  display: block;
+  margin-top: 7px;
+  color: #9d9daf;
   font-size: 11px;
 }
 
-/* RESPONSIVE */
+.error-message,
+.success-message {
+  padding: 11px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+}
 
-@media (max-width: 600px) {
+.error-message {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.08);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
 
-  .login-header {
-    height: 64px;
-    padding: 0 22px;
+.success-message {
+  color: #5eead4;
+  background: rgba(45, 212, 191, 0.08);
+  border: 1px solid #31534f;
+}
+
+.status-message {
+  color: #b49afa;
+  font-size: 12px;
+  text-align: center;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+button:focus-visible {
+  outline: 2px solid #b49afa;
+  outline-offset: 3px;
+}
+
+.login-footer {
+  margin-top: 24px;
+  text-align: center;
+  color: #85859a;
+  font-size: 11px;
+}
+
+.login-footer p {
+  margin: 12px 0 0;
+}
+
+.language-options {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+
+.language-options button {
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: #9393a8;
+  font-family: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.language-options button.active {
+  color: #c4b5fd;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 25px 22px;
   }
 
   .login-content {
-    align-items: flex-start;
-
-    padding: 30px 16px;
+    padding: 24px 16px;
   }
 
-  .login-card {
-    padding: 28px 22px;
+  .brand {
+    font-size: 25px;
   }
-
 }
 </style>

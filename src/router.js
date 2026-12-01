@@ -394,21 +394,43 @@ export const router =
         routes
 
     });
+
 router.beforeEach(async to => {
     if (to.name === 'manager-setup') return;
+
+    if (to.path === '/subscriptions') return;
+
     let account = getSession();
+
     if (account) {
-        try { account = await new AuthenticationApi().refreshAccount(); }
-        catch {
+        try {
+            account = await new AuthenticationApi().refreshAccount();
+        } catch {
             clearSession();
-            return to.name === 'sign-in' ? undefined : { name: 'sign-in', query: { redirect: to.fullPath } };
+
+            return to.name === 'sign-in'
+                ? undefined
+                : {
+                    name: 'sign-in',
+                    query: { redirect: to.fullPath }
+                };
         }
     }
+
     if (!account && to.name !== 'sign-in') {
-        return { name: 'sign-in', query: { redirect: to.fullPath } };
+        return {
+            name: 'sign-in',
+            query: { redirect: to.fullPath }
+        };
     }
-    if (account && to.name === 'sign-in') return '/dashboard';
-    if (account && !canAccessPage(to.path)) return '/dashboard';
+
+    if (account && to.name === 'sign-in') {
+        return '/dashboard';
+    }
+
+    if (account && !canAccessPage(to.path)) {
+        return '/dashboard';
+    }
 });
 
 window.addEventListener('kinemo-session-expired', () => {

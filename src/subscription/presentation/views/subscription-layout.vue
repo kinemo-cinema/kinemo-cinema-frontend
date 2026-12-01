@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router';
 import { useI18n } from 'vue-i18n';
 import { BaseApi } from '../../../shared/infrastructure/base-api.js';
 import '../subscription.css';
+import { isManager } from '../../../iam/application/session.js';
 
 const router = useRouter();
 const { locale } = useI18n();
@@ -21,6 +22,8 @@ const plansLoading = ref(true);
 const plansError = ref('');
 const formError = ref('');
 const submitting = ref(false);
+const paymentSimulated = ref(false);
+const subscriptionRegistered = ref(false);
 
 const planType = plan =>
     String(plan?.planType || plan?.name || '').toLowerCase();
@@ -97,65 +100,6 @@ const formatPrice = price =>
       maximumFractionDigits: 2
     }).format(Number(price));
 
-const comparisonRows = computed(() => [
-  {
-    label: tr('Precio mensual', 'Monthly price'),
-    values: plans.value.map(plan => formatPrice(plan.price))
-  },
-  {
-    label: tr('Máximo de salas', 'Maximum screens'),
-    values: plans.value.map(plan => plan.maxScreens)
-  },
-  {
-    label: tr('Catálogo y contenido sensorial', 'Catalog and sensory content'),
-    values: plans.value.map(() => true)
-  },
-  {
-    label: tr('Programación de funciones', 'Show scheduling'),
-    values: plans.value.map(() => true)
-  },
-  {
-    label: tr('Gestión de salas y asientos', 'Room and seat management'),
-    values: plans.value.map(() => true)
-  },
-  {
-    label: tr('Ejecución 4D', '4D execution'),
-    values: plans.value.map(() => true)
-  },
-  {
-    label: tr('Seguridad y emergencias', 'Safety and emergencies'),
-    values: plans.value.map(() => true)
-  },
-  {
-    label: tr('Gestión de mantenimiento', 'Maintenance management'),
-    values: plans.value.map(() => true)
-  },
-  {
-    label: tr('Reportes operativos', 'Operational reports'),
-    values: plans.value.map(() => true)
-  },
-  {
-    label: tr('Análisis de rendimiento*', 'Performance analytics*'),
-    values: plans.value.map(plan =>
-        planType(plan) === 'starter'
-            ? tr('Básico', 'Basic')
-            : tr('Avanzado', 'Advanced')
-    )
-  },
-  {
-    label: tr('Integración de ticketing*', 'Ticketing integration*'),
-    values: plans.value.map(plan => planType(plan) !== 'starter')
-  },
-  {
-    label: tr('Capacitación personalizada*', 'Personalized training*'),
-    values: plans.value.map(plan => planType(plan) === 'enterprise')
-  },
-  {
-    label: tr('Nivel de soporte*', 'Support level*'),
-    values: plans.value.map(plan => getContent(plan).support)
-  }
-]);
-
 const loadPlans = async () => {
   plansLoading.value = true;
   plansError.value = '';
@@ -197,34 +141,51 @@ const backToPlans = () => {
   scrollToTop();
 };
 
-const submitRequest = async () => {
+const submitRequest = () => {
   if (submitting.value || !selectedPlan.value) return;
 
   formError.value = '';
 
-  if (!Number.isInteger(cinemaId.value) || cinemaId.value < 1) {
+  if (!Number.isSafeInteger(cinemaId.value) || cinemaId.value < 1) {
     formError.value = tr(
         'Ingresa un identificador de cine válido.',
         'Enter a valid cinema identifier.'
     );
-
     return;
   }
 
+  paymentSimulated.value = false;
+  subscriptionRegistered.value = false;
+  createdSubscription.value = null;
+  currentStep.value = 3;
+  scrollToTop();
+};
+
+const simulatePayment = () => {
+  paymentSimulated.value = true;
+  currentStep.value = 4;
+  scrollToTop();
+};
+
+const registerSubscription = async () => {
+  if (!isManager() || !paymentSimulated.value || submitting.value ||
+      subscriptionRegistered.value || !selectedPlan.value) return;
+
   submitting.value = true;
+  formError.value = '';
 
   try {
     const { data } = await api.http.post('/subscriptions', {
       cinemaId: cinemaId.value,
       planId: selectedPlan.value.id
     });
-    createdSubscription.value = data;
 
-    currentStep.value = 3;
-    scrollToTop();
+    createdSubscription.value = data;
+    subscriptionRegistered.value = true;
   } catch (error) {
     formError.value =
-        error.response?.data?.detail || error.response?.data?.title || error.response?.data?.message ||
+        error.response?.data?.detail ||
+        error.response?.data?.title ||
         tr(
             'No se pudo registrar la suscripción.',
             'Unable to register the subscription.'
@@ -234,7 +195,9 @@ const submitRequest = async () => {
   }
 };
 
+
 const goToLogin = () => router.push('/');
+const steps = computed(() => [tr('Elegir plan', 'Choose plan'), tr('Información', 'Information'), tr('Pago simulado', 'Simulated payment'), tr('Confirmación', 'Confirmation')]);
 const goToManagement = () => router.push('/subscriptions/manage');
 
 onMounted(loadPlans);
@@ -279,28 +242,14 @@ onMounted(loadPlans);
     </header>
 
     <main class="sb-public-content">
-      <div v-if="currentStep !== 3" class="sb-steps">
-        <div
-            class="sb-step"
-            :class="{ 'sb-step-active': currentStep >= 1 }"
-        >
-          <span>
-            <i v-if="currentStep > 1" class="pi pi-check"/>
-            <template v-else>1</template>
-          </span>
-
-          {{ tr('Elegir plan', 'Choose Plan') }}
-        </div>
-
-        <div class="sb-step-line"/>
-
-        <div
-            class="sb-step"
-            :class="{ 'sb-step-active': currentStep >= 2 }"
-        >
-          <span>2</span>
-          {{ tr('Información', 'Your Information') }}
-        </div>
+      <div class="sb-steps checkout-steps">
+        <template v-for="(step, index) in steps" :key="index">
+          <div v-if="index" class="sb-step-line"/>
+          <div class="sb-step" :class="{ 'sb-step-active': currentStep >= index + 1 }" :aria-current="currentStep === index + 1 ? 'step' : undefined">
+            <span><i v-if="currentStep > index + 1" class="pi pi-check"/><template v-else>{{ index + 1 }}</template></span>
+            {{ step }}
+          </div>
+        </template>
       </div>
 
       <template v-if="currentStep === 1">
@@ -512,13 +461,13 @@ onMounted(loadPlans);
             {{ tr('Tu información', 'Your Information') }}
           </p>
 
-          <h1>{{ tr('Registra tu cine', 'Register your cinema') }}</h1>
+          <h1>{{ tr('Identifica tu cine', 'Identify your cinema') }}</h1>
 
           <p>
             {{
               tr(
-                  'Completa la información necesaria para registrar tu suscripción.',
-                  'Complete the required information to register your subscription.'
+                  'Ingresa el identificador del cine para continuar.',
+                  'Enter the cinema identifier to continue.'
               )
             }}
           </p>
@@ -588,7 +537,7 @@ onMounted(loadPlans);
                 >
                   <i :class="submitting ? 'pi pi-spin pi-spinner' : 'pi pi-check'"/>
 
-                  {{ tr('Registrar suscripción', 'Register Subscription') }}
+                  {{ tr('Continuar al pago', 'Continue to payment') }}
                 </button>
 
                 <button
@@ -660,75 +609,50 @@ onMounted(loadPlans);
         </div>
       </template>
 
-      <template v-else-if="currentStep === 3">
-        <section class="sb-confirmation">
-          <div class="sb-confirmation-icon">
-            <i class="pi pi-check"/>
-          </div>
-
-          <p class="sb-eyebrow">
-            {{ tr('Suscripción registrada', 'Subscription Registered') }}
-          </p>
-
-          <h1>
-            {{ tr('¡Gracias por elegir Kinemo!', 'Thanks for choosing Kinemo!') }}
-          </h1>
-
-          <p>
-            {{
-              tr(
-                  'Tu suscripción se ha registrado correctamente.',
-                  'Your subscription has been registered successfully.'
-              )
-            }}
-          </p>
-
+      <template v-else-if="currentStep === 3 && selectedPlan">
+        <section class="sb-public-heading">
+          <p class="sb-eyebrow">{{ tr('Pago simulado', 'Simulated payment') }}</p>
+          <h1>{{ tr('Confirmar contratación', 'Confirm subscription') }}</h1>
+          <p>{{ tr('Revisa los detalles de tu plan.', 'Review your plan details.') }}</p>
+        </section>
+        <article class="sb-card payment-card">
+          <div class="payment-icon"><i class="pi pi-credit-card"/></div>
+          <h2>{{ selectedPlan.name }}</h2>
+          <div class="payment-price">{{ formatPrice(selectedPlan.price) }} <small>{{ tr('/ mes', '/ month') }}</small></div>
           <div class="sb-information">
-            <div v-if="createdSubscription" class="sb-info-item">
-              <span>{{ tr('ID de suscripción', 'Subscription ID') }}</span>
-              <strong>#{{ createdSubscription.id }}</strong>
-            </div>
-            <div class="sb-info-item">
-              <span>{{ tr('Plan seleccionado', 'Selected Plan') }}</span>
-              <strong>{{ selectedPlan.name }}</strong>
-            </div>
-
-            <div class="sb-info-item">
-              <span>Cinema ID</span>
-              <strong>#{{ cinemaId }}</strong>
-            </div>
-
-            <div class="sb-info-item">
-              <span>{{ tr('Precio mensual', 'Monthly Price') }}</span>
-              <strong>{{ formatPrice(selectedPlan.price) }}</strong>
-            </div>
-
-            <div class="sb-info-item">
-              <span>{{ tr('Máximo de salas', 'Maximum Screens') }}</span>
-              <strong>{{ selectedPlan.maxScreens }}</strong>
-            </div>
+            <div class="sb-info-item"><span>Cinema ID</span><strong>#{{ cinemaId }}</strong></div>
+            <div class="sb-info-item"><span>{{ tr('Máximo de salas', 'Maximum screens') }}</span><strong>{{ selectedPlan.maxScreens }}</strong></div>
+            <div class="sb-info-item"><span>{{ tr('Método de pago', 'Payment method') }}</span><strong>{{ tr('Simulación', 'Simulation') }}</strong></div>
+            <div class="sb-info-item"><span>{{ tr('Cargo real', 'Actual charge') }}</span><strong>$0.00</strong></div>
           </div>
+          <div class="sb-alert sb-info"><i class="pi pi-info-circle"/>{{ tr('Esta es una demostración. No se solicitarán datos bancarios ni se realizará ningún cobro.', 'This is a demonstration. No banking details or actual payment are required.') }}</div>
+          <button type="button" class="sb-button sb-primary" @click="simulatePayment"><i class="pi pi-check"/>{{ tr('Simular pago', 'Simulate payment') }}</button>
+          <button type="button" class="sb-button sb-secondary" @click="currentStep = 2; scrollToTop()"><i class="pi pi-arrow-left"/>{{ tr('Volver', 'Back') }}</button>
+        </article>
+      </template>
 
-          <button
-              type="button"
-              class="sb-button sb-primary"
-              @click="goToLogin"
-          >
-            {{ tr('Volver al inicio de sesión', 'Back to Sign In') }}
-            <i class="pi pi-arrow-right"/>
-          </button>
-
-          <button
-              type="button"
-              class="sb-button sb-secondary"
-              @click="goToManagement"
-          >
-            {{ tr('Ver suscripciones', 'View Subscriptions') }}
-          </button>
-
-          <p>
-            {{ tr('No se ha procesado ningún pago.', 'No payment has been processed.') }}
-          </p>
+      <template v-else-if="currentStep === 4 && selectedPlan">
+        <section class="sb-confirmation">
+          <div class="sb-confirmation-icon"><i class="pi pi-check"/></div>
+          <p class="sb-eyebrow">{{ subscriptionRegistered ? tr('Suscripción registrada', 'Subscription registered') : tr('Simulación completada', 'Simulation completed') }}</p>
+          <h1>{{ tr('¡Gracias por elegir Kinemo!', 'Thanks for choosing Kinemo!') }}</h1>
+          <p>{{ subscriptionRegistered ? tr('Tu suscripción se ha registrado correctamente.', 'Your subscription has been registered successfully.') : tr('Has completado la demostración de contratación. Aún no se ha registrado una suscripción.', 'You have completed the demonstration. No subscription has been registered yet.') }}</p>
+          <div class="sb-information">
+            <div v-if="createdSubscription?.id != null" class="sb-info-item"><span>{{ tr('ID de suscripción', 'Subscription ID') }}</span><strong>#{{ createdSubscription.id }}</strong></div>
+            <div class="sb-info-item"><span>{{ tr('Plan seleccionado', 'Selected plan') }}</span><strong>{{ selectedPlan.name }}</strong></div>
+            <div class="sb-info-item"><span>Cinema ID</span><strong>#{{ cinemaId }}</strong></div>
+            <div class="sb-info-item"><span>{{ tr('Precio mensual', 'Monthly price') }}</span><strong>{{ formatPrice(selectedPlan.price) }}</strong></div>
+            <div class="sb-info-item"><span>{{ tr('Máximo de salas', 'Maximum screens') }}</span><strong>{{ selectedPlan.maxScreens }}</strong></div>
+          </div>
+          <div v-if="formError" class="sb-alert sb-error" role="alert">{{ formError }}</div>
+          <div class="sb-alert sb-info">{{ tr('No se ha procesado ningún pago real.', 'No actual payment has been processed.') }}</div>
+          <button v-if="isManager() && !subscriptionRegistered" type="button" class="sb-button sb-primary" :disabled="submitting" @click="registerSubscription"><i :class="submitting ? 'pi pi-spin pi-spinner' : 'pi pi-check'"/>{{ tr('Registrar suscripción', 'Register subscription') }}</button>
+          <button v-if="isManager()" type="button" class="sb-button sb-secondary" :disabled="submitting" @click="goToManagement">{{ tr('Administrar suscripciones', 'Manage subscriptions') }}</button>
+          <template v-else>
+            <p>{{ tr('La contratación real requiere una cuenta de gerente autorizada.', 'Registration requires an authorized manager account.') }}</p>
+            <button type="button" class="sb-button sb-primary" @click="goToLogin">{{ tr('Volver al inicio', 'Back to home') }}</button>
+          </template>
+          <button v-if="!subscriptionRegistered" type="button" class="sb-button sb-secondary" :disabled="submitting" @click="backToPlans">{{ tr('Volver a los planes', 'Back to plans') }}</button>
         </section>
       </template>
     </main>
@@ -745,3 +669,40 @@ onMounted(loadPlans);
     </footer>
   </div>
 </template>
+
+<style scoped>
+.payment-card {
+  width: 100%;
+  max-width: 460px;
+  margin: 24px auto;
+  padding: 30px;
+  box-sizing: border-box;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.payment-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(139, 92, 246, 0.12);
+  color: #b49afa;
+  font-size: 23px;
+}
+.payment-card h2 { margin: 0; font-size: 21px; }
+.payment-price { color: #b49afa; font-size: 30px; font-weight: 700; }
+.payment-price small { color: #9393a8; font-size: 13px; font-weight: 400; }
+.payment-card .sb-button { width: 100%; justify-content: center; }
+.payment-card .sb-information { text-align: left; }
+.payment-card .sb-alert { font-size: 12px; line-height: 1.6; }
+.checkout-steps { flex-wrap: wrap; justify-content: center; }
+@media (max-width: 600px) {
+  .payment-card { padding: 22px; }
+  .checkout-steps { gap: 12px; }
+  .checkout-steps .sb-step-line { display: none; }
+}
+</style>

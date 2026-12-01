@@ -13,26 +13,53 @@ export class BaseApi {
             timeout: apiTimeout,
             headers: { Accept: 'application/json' }
         });
+
         this.#http.interceptors.request.use(config => {
             const account = getSession();
-            if (account) config.headers.Authorization = `Bearer ${account.token}`;
-            config.headers['Accept-Language'] = localStorage.getItem('kinemo-language') || 'en';
+
+            if (account) {
+                config.headers.Authorization = `Bearer ${account.token}`;
+            }
+
+            config.headers['Accept-Language'] =
+                localStorage.getItem('kinemo-language') || 'en';
+
             return config;
         });
-        this.#http.interceptors.response.use(response => response, error => {
-            const problem = error.response?.data;
-            if (problem && typeof problem === 'object') {
-                error.message = problem.errors ? Object.values(problem.errors).flat().join(' ') :
-                    problem.detail || problem.title || problem.message || error.message;
+
+        this.#http.interceptors.response.use(
+            response => response,
+            error => {
+                const problem = error.response?.data;
+
+                if (problem && typeof problem === 'object') {
+                    error.message = problem.errors
+                        ? Object.values(problem.errors).flat().join(' ')
+                        : problem.detail ||
+                        problem.title ||
+                        problem.message ||
+                        error.message;
+                }
+
+                const method = error.config?.method?.toLowerCase();
+                const url = error.config?.url;
+
+                const anonymous =
+                    (method === 'post' &&
+                        ['/tokens', '/users'].includes(url)) ||
+                    (method === 'get' &&
+                        url === '/subscription-plans');
+
+                if (error.response?.status === 401 && !anonymous) {
+                    clearSession();
+                    window.dispatchEvent(
+                        new Event('kinemo-session-expired')
+                    );
+                }
+
+                return Promise.reject(error);
             }
-            const anonymous = error.config?.method === 'post' &&
-                ['/tokens', '/users'].includes(error.config?.url);
-            if (error.response?.status === 401 && !anonymous) {
-                clearSession();
-                window.dispatchEvent(new Event('kinemo-session-expired'));
-            }
-            return Promise.reject(error);
-        });
+        );
     }
 
     get http() {
