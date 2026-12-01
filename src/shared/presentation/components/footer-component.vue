@@ -1,5 +1,6 @@
 <script setup lang="js">
 import { useI18n } from 'vue-i18n';
+import { isManager } from '../../../iam/application/session.js';
 
 /**
  * Presentation component for the Kinemo application footer.
@@ -21,7 +22,7 @@ const { t } = useI18n();
 
       <nav class="footer-links" aria-label="Footer navigation">
         <router-link to="/about">{{ t('footer.about') }}</router-link>
-        <router-link to="/pricing">{{ t('footer.pricing') }}</router-link>
+        <router-link v-if="isManager()" to="/subscriptions/manage">{{ t('footer.pricing') }}</router-link>
         <a href="mailto:contact@kinemo.io">{{ t('footer.contact') }}</a>
         <a href="/privacy">{{ t('footer.privacy') }}</a>
         <a href="/terms">{{ t('footer.terms') }}</a>

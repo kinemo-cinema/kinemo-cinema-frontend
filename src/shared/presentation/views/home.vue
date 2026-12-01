@@ -1,5 +1,6 @@
 <script setup lang="js">
 import { useI18n } from 'vue-i18n';
+import { isManager } from '../../../iam/application/session.js';
 
 const { t } = useI18n();
 
@@ -49,6 +50,7 @@ const managerModules = [
  * Operational and technical bounded contexts.
  */
 const technicianModules = [
+  { bc: 'BC03', key: 'rooms', icon: 'pi pi-building', route: '/room-readiness' },
   {
     bc: 'BC05',
     key: 'seat-control',
@@ -66,12 +68,6 @@ const technicianModules = [
     key: 'maintenance',
     icon: 'pi pi-wrench',
     route: '/maintenance'
-  },
-  {
-    bc: 'BC08',
-    key: 'analytics',
-    icon: 'pi pi-chart-bar',
-    route: '/analytics'
   }
 ];
 </script>
@@ -110,7 +106,7 @@ const technicianModules = [
 
 
     <!-- MANAGEMENT -->
-    <section class="module-section">
+    <section v-if="isManager()" class="module-section">
 
       <header class="section-heading">
 

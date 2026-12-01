@@ -1,3 +1,5 @@
+import { canAccessPage, clearSession, getSession } from './iam/application/session.js';
+import { AuthenticationApi } from './iam/infrastructure/authentication-api.js';
 import {
     createRouter,
     createWebHistory
@@ -124,6 +126,9 @@ const SubscriptionLayout = () =>
 ========================================================= */
 
 const routes = [
+    { path: '/account/password', component: AppLayout, children: [{ path: '', component: () => import('./iam/presentation/views/change-password.vue') }] },
+    { path: '/manager-setup', name: 'manager-setup', component: () => import('./iam/presentation/views/manager-setup.vue') },
+    { path: '/users', component: AppLayout, children: [{ path: '', component: () => import('./iam/presentation/views/users.vue') }] },
     { path: '/analytics', component: AppLayout, children: [{ path: '', component: () => import('./shared/presentation/views/connected-analytics.vue') }] },
     { path: '/subscriptions/manage', component: AppLayout, children: [{ path: '', component: () => import('./subscription/presentation/views/connected-subscriptions.vue') }] },
 
@@ -389,3 +394,25 @@ export const router =
         routes
 
     });
+router.beforeEach(async to => {
+    if (to.name === 'manager-setup') return;
+    let account = getSession();
+    if (account) {
+        try { account = await new AuthenticationApi().refreshAccount(); }
+        catch {
+            clearSession();
+            return to.name === 'sign-in' ? undefined : { name: 'sign-in', query: { redirect: to.fullPath } };
+        }
+    }
+    if (!account && to.name !== 'sign-in') {
+        return { name: 'sign-in', query: { redirect: to.fullPath } };
+    }
+    if (account && to.name === 'sign-in') return '/dashboard';
+    if (account && !canAccessPage(to.path)) return '/dashboard';
+});
+
+window.addEventListener('kinemo-session-expired', () => {
+    if (router.currentRoute.value.name !== 'sign-in') {
+        router.replace({ name: 'sign-in', query: { redirect: router.currentRoute.value.fullPath } });
+    }
+});

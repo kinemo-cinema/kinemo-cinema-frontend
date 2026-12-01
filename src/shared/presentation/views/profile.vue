@@ -2,6 +2,7 @@
 import {useI18n} from "vue-i18n";
 import {useRoute, useRouter} from "vue-router";
 import {computed, onMounted} from "vue";
+import { getSession } from '../../../iam/application/session.js';
 
 /**
  * Profile view.
@@ -39,7 +40,7 @@ const ROLE_MODULES = {
   ],
 };
 
-const role = computed(() => route.params.role);
+const role = computed(() => getSession()?.role === 'Manager' ? 'manager' : 'technician');
 const modules = computed(() => ROLE_MODULES[role.value] ?? []);
 
 onMounted(() => {

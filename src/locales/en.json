@@ -191,7 +191,9 @@
     "confirm-delete": "Are you sure you want to delete \"{name}\"?"
   },
   "movie": {
-    "validation-required": "Enter a title, select a genre and a duration between 1 and 400 minutes.",
+    "lookup": "Find movie metadata",
+    "lookup-empty": "No movies matched this title.",
+    "validation-required": "Enter a title, select a genre and a duration between 1 and 600 minutes.",
     "new-title": "New Movie",
     "edit-title": "Edit Movie",
     "title": "Title",
@@ -542,6 +544,40 @@
       "back-login": "Back to Sign In",
       "simulation": "No payment has been processed."
     }
-  }
-
+  },
+  "authentication": {
+    "signInTitle": "Welcome back",
+    "createTitle": "Create your account",
+    "description": "Manage your 4D cinema experience.",
+    "username": "Username or email",
+    "password": "Password",
+    "required": "Enter your username and password.",
+    "unavailable": "Unable to connect to the service. Wait a moment and try signing in again.",
+    "connecting": "Connecting to Kinemo. The first request may take up to 90 seconds while the service starts.",
+    "pageUnavailable": "You are signed in, but the page could not load. Reload to open the current version.",
+    "reload": "Reload page",
+    "createdSignIn": "Your account was created, but sign-in could not complete. Sign in with the same username and password.",
+    "registrationUnconfirmed": "Registration confirmation was not received. Try signing in with the same username and password before creating the account again.",
+    "hide": "Hide",
+    "show": "Show",
+    "wait": "Please wait…",
+    "signIn": "Sign in",
+    "create": "Create account",
+    "or": "OR",
+    "haveAccount": "Already have an account?",
+    "newAccount": "New to Kinemo?",
+    "accountDescription": "Use your account to access the cinema workspace."
+  },
+  "accounts": {"title":"Accounts","description":"Personal technician accounts. The manager account is reserved and unique.","role":"Role"},
+  "passwordChange": {
+  "description": "Enter your current password. Saving the new password signs you out of every session.",
+  "confirm": "Confirm new password",
+  "success": "Password updated. Sign in with your new password.",
+  "title": "Change password",
+  "save": "Save new password",
+  "new": "New password",
+  "requirements": "Use a different password with at least 10 characters and at most 72 UTF-8 bytes.",
+  "mismatch": "The new passwords do not match.",
+  "current": "Current password"
+}
 }

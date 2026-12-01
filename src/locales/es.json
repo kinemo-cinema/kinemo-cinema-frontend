@@ -191,7 +191,9 @@
     "confirm-delete": "¿Seguro que quieres eliminar \"{name}\"?"
   },
   "movie": {
-    "validation-required": "Completa el título, elige un género y una duración entre 1 y 400 minutos.",
+    "lookup": "Buscar datos de la película",
+    "lookup-empty": "No se encontraron películas con ese título.",
+    "validation-required": "Completa el título, elige un género y una duración entre 1 y 600 minutos.",
     "new-title": "Nueva Película",
     "edit-title": "Editar Película",
     "title": "Título",
@@ -542,5 +544,40 @@
       "back-login": "Volver al inicio de sesión",
       "simulation": "No se ha procesado ningún pago."
     }
-  }
+  },
+  "authentication": {
+    "signInTitle": "Bienvenido de nuevo",
+    "createTitle": "Crea tu cuenta",
+    "description": "Administra tu experiencia de cine 4D.",
+    "username": "Usuario o correo",
+    "password": "Contraseña",
+    "required": "Ingresa tu usuario y contraseña.",
+    "unavailable": "No se pudo conectar al servicio. Espera un momento e intenta iniciar sesión otra vez.",
+    "connecting": "Conectando con Kinemo. El primer acceso puede tardar hasta 90 segundos mientras se inicia el servicio.",
+    "pageUnavailable": "Tu sesión se inició, pero no se pudo cargar la página. Recarga para abrir la versión actual.",
+    "reload": "Recargar página",
+    "createdSignIn": "Tu cuenta ya fue creada, pero no se pudo iniciar la sesión. Ingresa con el mismo usuario y contraseña.",
+    "registrationUnconfirmed": "No se recibió la confirmación del registro. Intenta iniciar sesión con el mismo usuario y contraseña antes de volver a crear la cuenta.",
+    "hide": "Ocultar",
+    "show": "Mostrar",
+    "wait": "Espera…",
+    "signIn": "Iniciar sesión",
+    "create": "Crear cuenta",
+    "or": "O",
+    "haveAccount": "¿Ya tienes una cuenta?",
+    "newAccount": "¿Eres nuevo en Kinemo?",
+    "accountDescription": "Usa tu cuenta para acceder al espacio de trabajo del cine."
+  },
+  "accounts": {"title":"Cuentas","description":"Cuentas personales de técnicos. La cuenta del gerente está reservada y es única.","role":"Rol"},
+  "passwordChange": {
+  "description": "Ingresa tu contraseña actual. Al guardar la nueva contraseña se cerrarán todas tus sesiones.",
+  "confirm": "Repetir nueva contraseña",
+  "success": "Contraseña actualizada. Inicia sesión con tu nueva contraseña.",
+  "title": "Cambiar contraseña",
+  "save": "Guardar nueva contraseña",
+  "new": "Nueva contraseña",
+  "requirements": "Usa una contraseña diferente con al menos 10 caracteres y hasta 72 bytes UTF-8.",
+  "mismatch": "Las contraseñas nuevas no coinciden.",
+  "current": "Contraseña actual"
+}
 }

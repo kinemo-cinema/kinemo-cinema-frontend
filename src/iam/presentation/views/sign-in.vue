@@ -1,44 +1,74 @@
 <script setup>
 import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
+import { AuthenticationApi } from '../../infrastructure/authentication-api.js'
 
 const router = useRouter()
-
+const route = useRoute()
+const { t } = useI18n()
+const api = new AuthenticationApi()
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
 const errorMessage = ref('')
+const busy = ref(false)
+const creatingAccount = ref(false)
+const needsReload = ref(false)
+const reloadPage = () => window.location.reload()
 
-const signIn = () => {
+const signIn = async () => {
+  if (busy.value) return
   errorMessage.value = ''
-
-  if (!email.value || !password.value) {
-    errorMessage.value = 'Please enter your email and password.'
+  needsReload.value = false
+  if (!email.value.trim() || !password.value) {
+    errorMessage.value = t('authentication.required')
     return
   }
-
-  // Login temporal hasta conectar el backend.
-  localStorage.setItem('kinemo-authenticated', 'true')
-
-  router.push('/dashboard')
+  busy.value = true
+  let authenticated = false
+  try {
+    if (creatingAccount.value) await api.signUp(email.value.trim(), password.value)
+    else await api.signIn(email.value.trim(), password.value)
+    authenticated = true
+    const destination = route.query.redirect
+    await router.replace(typeof destination === 'string' && destination.startsWith('/') &&
+      !destination.startsWith('//') && destination !== '/' ? destination : '/dashboard')
+  } catch (error) {
+    if (authenticated) {
+      needsReload.value = true
+      errorMessage.value = t('authentication.pageUnavailable')
+    } else if (error.accountCreated) {
+      creatingAccount.value = false
+      errorMessage.value = t('authentication.createdSignIn')
+    } else if (creatingAccount.value && !error.response) {
+      creatingAccount.value = false
+      errorMessage.value = t('authentication.registrationUnconfirmed')
+    } else {
+      errorMessage.value = error.response ? error.message : t('authentication.unavailable')
+    }
+  } finally {
+    busy.value = false
+  }
 }
 
 const goToSubscription = () => {
-  router.push('/subscriptions')
+  creatingAccount.value = !creatingAccount.value
+  errorMessage.value = ''
 }
 </script>
 
 <template>
   <div class="login-page">
 
-    <!-- Branding superior -->
+
     <header class="login-header">
       <div class="brand">
         Kinemo<span class="brand-dot">•</span>
       </div>
     </header>
 
-    <!-- Contenido -->
+
     <main class="login-content">
 
       <section class="login-card">
@@ -46,39 +76,36 @@ const goToSubscription = () => {
         <div class="login-heading">
           <div class="logo-icon">K</div>
 
-          <h1>Welcome back</h1>
+          <h1>{{ t(creatingAccount ? 'authentication.createTitle' : 'authentication.signInTitle') }}</h1>
 
           <p>
-            Sign in to manage your 4D cinema experience.
+            {{ t('authentication.description') }}
           </p>
+
         </div>
 
+        <p v-if="route.query.passwordChanged === '1'" role="status">{{ t('passwordChange.success') }}</p>
         <form @submit.prevent="signIn">
 
-          <!-- Email -->
+          <p v-if="busy" role="status">{{ t('authentication.connecting') }}</p>
+
+
           <div class="form-group">
-            <label for="email">Email address</label>
+            <label for="email">{{ t('authentication.username') }}</label>
 
             <input
                 id="email"
                 v-model="email"
-                type="email"
-                placeholder="name@cinema.com"
-                autocomplete="email"
+                type="text"
+                :placeholder="t('authentication.username')"
+                autocomplete="username" required maxlength="100"
             />
           </div>
 
-          <!-- Password -->
+
           <div class="form-group">
             <div class="password-label">
-              <label for="password">Password</label>
-
-              <button
-                  type="button"
-                  class="forgot-button"
-              >
-                Forgot password?
-              </button>
+              <label for="password">{{ t('authentication.password') }}</label>
             </div>
 
             <div class="password-input">
@@ -86,8 +113,8 @@ const goToSubscription = () => {
                   id="password"
                   v-model="password"
                   :type="showPassword ? 'text' : 'password'"
-                  placeholder="Enter your password"
-                  autocomplete="current-password"
+                  :placeholder="t('authentication.password')"
+                  :autocomplete="creatingAccount ? 'new-password' : 'current-password'" required :minlength="creatingAccount ? 10 : undefined" maxlength="72"
               />
 
               <button
@@ -95,51 +122,54 @@ const goToSubscription = () => {
                   class="show-password"
                   @click="showPassword = !showPassword"
               >
-                {{ showPassword ? 'Hide' : 'Show' }}
+                {{ t(showPassword ? 'authentication.hide' : 'authentication.show') }}
               </button>
             </div>
           </div>
 
           <p
               v-if="errorMessage"
-              class="error-message"
+              class="error-message" role="alert"
           >
             {{ errorMessage }}
           </p>
 
-          <!-- Login -->
+          <button v-if="needsReload" type="button" class="sign-in-button" @click="reloadPage">
+            {{ t('authentication.reload') }}
+          </button>
+
+
           <button
               type="submit"
-              class="sign-in-button"
+              class="sign-in-button" :disabled="busy" :aria-busy="busy"
           >
-            Sign In
+            {{ t(busy ? 'authentication.wait' : creatingAccount ? 'authentication.create' : 'authentication.signIn') }}
           </button>
 
         </form>
 
-        <!-- Separador -->
+
         <div class="separator">
           <span></span>
-          <p>OR</p>
+          <p>{{ t('authentication.or') }}</p>
           <span></span>
         </div>
 
-        <!-- Suscripción -->
+
         <div class="subscription-section">
           <p class="new-user">
-            New to Kinemo?
+            {{ t(creatingAccount ? 'authentication.haveAccount' : 'authentication.newAccount') }}
           </p>
 
           <p class="subscription-description">
-            Choose a plan and start managing your
-            4D cinema with Kinemo.
+            {{ t('authentication.accountDescription') }}
           </p>
 
           <button
               class="subscription-button"
               @click="goToSubscription"
           >
-            Subscribe now
+            {{ t(creatingAccount ? 'authentication.signIn' : 'authentication.create') }}
             <span>→</span>
           </button>
         </div>

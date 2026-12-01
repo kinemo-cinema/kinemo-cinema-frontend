@@ -1,5 +1,7 @@
 <script setup lang="js">
 import { ref } from "vue";
+import { AuthenticationApi } from "../../../iam/infrastructure/authentication-api.js";
+import { getSession, isManager } from "../../../iam/application/session.js";
 import { useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 
@@ -38,12 +40,12 @@ const toggleUserMenu = (event) => {
 };
 
 
-const logout = () => {
-  localStorage.removeItem(
-      "kinemo-authenticated"
-  );
-
-  router.push("/");
+const logout = async () => {
+  try {
+    await new AuthenticationApi().signOut();
+  } finally {
+    router.replace("/");
+  }
 };
 </script>
 
@@ -111,6 +113,7 @@ const logout = () => {
             type="button"
             class="nav-link"
             @click="router.push('/analytics')"
+            v-if="isManager()"
         >
           {{ t("header.nav.analytics") }}
 
@@ -158,11 +161,11 @@ const logout = () => {
             <div class="user-menu-header">
 
               <span class="user-menu-name">
-                Kinemo User
+                {{ getSession()?.username }}
               </span>
 
               <span class="user-menu-role">
-                Cinema Management
+                {{ t(getSession()?.role === 'Manager' ? 'roles.manager.title' : 'roles.technician.title') }}
               </span>
 
             </div>
@@ -173,11 +176,15 @@ const logout = () => {
           <template #end>
 
             <div class="user-menu-footer">
+              <button type="button" class="user-menu-item" @click="router.push('/account/password')">
+                {{ t('passwordChange.title') }}
+              </button>
 
               <button
                   type="button"
                   class="user-menu-item"
                   @click="goToSubscription"
+                  v-if="isManager()"
               >
 
                 <i class="pi pi-credit-card"></i>
@@ -186,6 +193,10 @@ const logout = () => {
 
               </button>
 
+
+              <button v-if="isManager()" type="button" class="user-menu-item" @click="router.push('/users')">
+                {{ t('accounts.title') }}
+              </button>
 
               <button
                   type="button"
