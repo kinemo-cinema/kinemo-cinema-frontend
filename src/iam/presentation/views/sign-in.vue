@@ -11,6 +11,7 @@ const api = new AuthenticationApi()
 
 const email = ref('')
 const password = ref('')
+const confirmation = ref('')
 const showPassword = ref(false)
 const errorMessage = ref('')
 const busy = ref(false)
@@ -33,6 +34,14 @@ const signIn = async () => {
     return
   }
 
+  if (creatingAccount.value && (password.value.length < 10 || new TextEncoder().encode(password.value).length > 72)) {
+    errorMessage.value = tr('La contraseña debe tener al menos 10 caracteres y un máximo de 72 bytes.', 'Password must have at least 10 characters and at most 72 bytes.')
+    return
+  }
+  if (creatingAccount.value && password.value !== confirmation.value) {
+    errorMessage.value = tr('Las contraseñas no coinciden.', 'Passwords do not match.')
+    return
+  }
   busy.value = true
   let authenticated = false
 
@@ -79,6 +88,7 @@ const toggleAccount = () => {
   creatingAccount.value = !creatingAccount.value
   errorMessage.value = ''
   password.value = ''
+  confirmation.value = ''
   showPassword.value = false
   needsReload.value = false
 }
@@ -146,17 +156,18 @@ const goToSubscription = () => {
         <form @submit.prevent="signIn">
           <div class="form-group">
             <label for="email">
-              {{ t('authentication.username') }}
+              {{ tr('Correo electrónico', 'Email address') }}
             </label>
 
             <div class="input-wrapper">
-              <i class="pi pi-user input-icon"></i>
+              <i class="pi pi-envelope input-icon"></i>
 
               <input
                   id="email"
                   v-model="email"
-                  type="text"
-                  :placeholder="tr('Ingresa tu usuario', 'Enter your username')"
+                   :type="creatingAccount ? 'email' : 'text'"
+                  inputmode="email"
+                  :placeholder="tr('Ingresa tu correo', 'Enter your email')"
                   autocomplete="username"
                   required
                   maxlength="100"
@@ -203,6 +214,14 @@ const goToSubscription = () => {
                 )
               }}
             </small>
+          </div>
+
+          <div v-if="creatingAccount" class="form-group">
+            <label for="confirmation">{{ tr('Confirmar contraseña', 'Confirm password') }}</label>
+            <div class="input-wrapper">
+              <i class="pi pi-lock input-icon"></i>
+              <input id="confirmation" v-model="confirmation" :type="showPassword ? 'text' : 'password'" autocomplete="new-password" required minlength="10" maxlength="72" :disabled="busy" :placeholder="tr('Repite tu contraseña', 'Repeat your password')" />
+            </div>
           </div>
 
           <p

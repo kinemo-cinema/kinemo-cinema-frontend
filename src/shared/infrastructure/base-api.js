@@ -46,7 +46,7 @@ export class BaseApi {
 
                 const anonymous =
                     (method === 'post' &&
-                        ['/tokens', '/users'].includes(url)) ||
+                        ['/tokens', '/users', '/users/manager-password'].includes(url)) ||
                     (method === 'get' &&
                         url === '/subscription-plans');
 
