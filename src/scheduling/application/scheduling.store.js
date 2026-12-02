@@ -286,9 +286,9 @@ const useSchedulingStore = defineStore("scheduling", () => {
     function deleteShow(show) {
         errors.value = [];
 
-        schedulingApi.deleteShow(show.getId()).then(() => {
+        return schedulingApi.deleteShow(show.getId()).then(response => {
             const index = shows.value.findIndex(s => s.getId() === show.getId());
-            if (index !== -1) shows.value.splice(index, 1);
+            if (index !== -1) shows.value[index] = ShowAssembler.toEntityFromResource(response.data);
         }).catch(error => {
             errors.value.push(error);
         });

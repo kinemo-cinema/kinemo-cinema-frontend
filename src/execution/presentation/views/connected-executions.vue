@@ -26,10 +26,10 @@ const command = (item, name) => run(async http => {
 onMounted(load);
 </script>
 <template>
-  <section class="backend-page">
+  <section class="backend-page kin-module operational"><div class="kin-hero"><small>BC06 · KINEMO</small><h2>4D Execution</h2><p>Control de funciones 4D</p></div>
     <header><h1>Ejecución 4D</h1><button :disabled="busy" @click="load">Actualizar</button></header>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="busy" role="status">Procesando...</p>
-    <form @submit.prevent="start"><label>Función<select v-model="showId" required><option :value="null" disabled>Selecciona una función</option><option v-for="show in shows" :key="show.id" :value="show.id">#{{ show.id }} · {{ show.startDateTime }}</option></select></label><button :disabled="busy || !shows.length">Iniciar ejecución</button></form>
+    <form @submit.prevent="start"><label>Función<select translate="no" v-model="showId" required><option :value="null" disabled>Selecciona una función</option><option v-for="show in shows" :key="show.id" :value="show.id">#{{ show.id }} · {{ show.startDateTime }}</option></select></label><button :disabled="busy || !shows.length">Iniciar ejecución</button></form>
     <p v-if="!busy && !items.length && !error">No hay ejecuciones registradas.</p>
     <article v-for="item in items" :key="item.id"><BackendRecords :value="item" /><div class="backend-actions"><button :disabled="busy || item.status !== 'InProgress'" @click="command(item, 'pause')">Pausar</button><button :disabled="busy || item.status !== 'Paused'" @click="command(item, 'resume')">Reanudar</button><button :disabled="busy || !['InProgress','Paused'].includes(item.status)" @click="command(item, 'finish')">Finalizar</button></div><form @submit.prevent="command(item, 'emergency-stop')"><label>Motivo de emergencia<input v-model="reasons[item.id]" required /></label><button :disabled="busy || !['InProgress','Paused'].includes(item.status)">Parada de emergencia</button></form></article>
   </section>

@@ -15,7 +15,7 @@ const lookup = () => run(async http => { occupancy.value = null; occupancy.value
 onMounted(load);
 </script>
 <template>
-  <section class="backend-page">
+  <section class="backend-page kin-module management"><div class="kin-hero"><small>BC04 · KINEMO</small><h2>Ticketing</h2><p>Integraciones y ocupación</p></div>
     <header><h1>Integraciones de ticketing</h1><button :disabled="busy" @click="load">Actualizar</button></header>
     <p>Consulta las conexiones y la ocupación guardadas en tu backend.</p>
     <p v-if="error" role="alert">{{ error }}</p><p v-if="busy" role="status">Procesando...</p>

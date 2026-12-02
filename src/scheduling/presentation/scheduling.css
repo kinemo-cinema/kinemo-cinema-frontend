@@ -1,0 +1,4 @@
+@import '../../catalog/presentation/catalog.css';
+.ks .ks-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.ks .ks-id{display:block;margin-top:.25rem}.ks-actions{display:flex;gap:.4rem}.ks .ks-form{max-width:740px}.ks .ks-form .p-select,.ks .ks-form .p-inputtext,.ks .ks-form .p-inputnumber{width:100%}.ks .ks-form .p-button{margin-top:1rem}.ks .kc-scroll table{min-width:650px}@media(max-width:850px){.ks .ks-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:480px){.ks .ks-stats{grid-template-columns:1fr}}
+
+.ks-date-pair{display:grid;grid-template-columns:2fr 1fr;gap:.65rem}.ks-form select,.ks-date-pair input{width:100%;box-sizing:border-box;background:#13131c;color:#f4f4fa;border:1px solid #393849;border-radius:7px;padding:.75rem}.ks-form select:focus,.ks-date-pair input:focus{outline:1px solid #8b5cf6}
