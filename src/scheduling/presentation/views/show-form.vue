@@ -31,6 +31,29 @@ const form = ref({
   assignedProfessionalId: null,
 });
 
+function formatInput(event, separator, groups) {
+  const digits = event.target.value.replace(/\D/g, '').slice(0, groups.reduce((a, b) => a + b, 0));
+  let offset = 0;
+  const parts = groups.map(size => {
+    const part = digits.slice(offset, offset + size);
+    offset += size;
+    return part;
+  });
+  const value = parts.filter(Boolean).join(separator);
+  event.target.value = value;
+  return value;
+}
+
+function updateDate(event, field) {
+  const value = formatInput(event, '/', [2, 2, 4]);
+  form.value[field] = value + 'T' + (form.value[field].split('T')[1] || '');
+}
+
+function updateTime(event, field) {
+  const value = formatInput(event, ':', [2, 2]);
+  form.value[field] = form.value[field].split('T')[0] + 'T' + value;
+}
+
 const isEdit = computed(() => !!route.params.id);
 
 
@@ -72,14 +95,14 @@ function getShowById(id) {
 
 function toLocalInput(date) {
   const pad = (n) => String(n).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 
 function toISO(localValue) {
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(localValue);
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})T(\d{2}):(\d{2})$/.exec(localValue);
   if (!match) throw new Error('Invalid date');
-  const date = new Date(localValue);
+  const date = new Date(`${match[3]}-${match[2]}-${match[1]}T${match[4]}:${match[5]}`);
   if (toLocalInput(date) !== localValue) throw new Error('Invalid date');
   return date.toISOString();
 }
@@ -161,12 +184,12 @@ const navigateBack = () => {
 
       <div class="field mb-3">
         <label for="start">{{ t('show.start-time') }}</label>
-        <div class="ks-date-pair"><input id="start" :value="form.startLocal.split('T')[0]" @input="form.startLocal = $event.target.value + 'T' + (form.startLocal.split('T')[1] || '')" placeholder="YYYY-MM-DD" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" maxlength="10" required/><input :value="form.startLocal.split('T')[1] || ''" @input="form.startLocal = form.startLocal.split('T')[0] + 'T' + $event.target.value" placeholder="HH:mm" aria-label="Time (24h)" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" required/></div>
+        <div class="ks-date-pair"><input id="start" :value="form.startLocal.split('T')[0]" @input="updateDate($event, 'startLocal')" placeholder="DD/MM/YYYY" inputmode="numeric" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" maxlength="10" required/><input :value="form.startLocal.split('T')[1] || ''" @input="updateTime($event, 'startLocal')" placeholder="HH:mm" inputmode="numeric" aria-label="Time (24h)" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" required/></div>
       </div>
 
       <div class="field mb-3">
         <label for="end">{{ t('show.end-time') }}</label>
-        <div class="ks-date-pair"><input id="end" :value="form.endLocal.split('T')[0]" @input="form.endLocal = $event.target.value + 'T' + (form.endLocal.split('T')[1] || '')" placeholder="YYYY-MM-DD" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" maxlength="10" required/><input :value="form.endLocal.split('T')[1] || ''" @input="form.endLocal = form.endLocal.split('T')[0] + 'T' + $event.target.value" placeholder="HH:mm" aria-label="Time (24h)" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" required/></div>
+        <div class="ks-date-pair"><input id="end" :value="form.endLocal.split('T')[0]" @input="updateDate($event, 'endLocal')" placeholder="DD/MM/YYYY" inputmode="numeric" pattern="[0-9]{2}/[0-9]{2}/[0-9]{4}" maxlength="10" required/><input :value="form.endLocal.split('T')[1] || ''" @input="updateTime($event, 'endLocal')" placeholder="HH:mm" inputmode="numeric" aria-label="Time (24h)" pattern="([01][0-9]|2[0-3]):[0-5][0-9]" maxlength="5" required/></div>
       </div>
 
       <div class="field mb-3">
