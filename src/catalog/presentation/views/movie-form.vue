@@ -109,8 +109,8 @@ const navigateBack = () => {
 </script>
 
 <template>
-  <div class="p-4">
-    <h1>{{ isEdit ? t('movie.edit-title') : t('movie.new-title') }}</h1>
+  <div class="kc-panel kc-form">
+    <h2>{{ isEdit ? t('movie.edit-title') : t('movie.new-title') }}</h2>
 
     <form @submit.prevent="saveMovie">
       <div v-if="!isEdit" class="mb-3">
@@ -128,7 +128,7 @@ const navigateBack = () => {
         <label for="title">{{ t('movie.title') }}</label>
         <pv-input-text
             id="title"
-            v-model="form.title"
+            v-model="form.title" maxlength="200"
             class="w-full"
             required/>
       </div>

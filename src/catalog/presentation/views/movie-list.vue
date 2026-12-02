@@ -1,111 +1,14 @@
-<script setup>
-import {useI18n} from "vue-i18n";
-import {useRouter} from "vue-router";
-import {useConfirm} from "primevue";
-import useCatalogStore from "../../application/catalog.store.js";
-import {onMounted, toRefs} from "vue";
-
-const { t } = useI18n();
-const router = useRouter();
-const confirm = useConfirm();
-const store = useCatalogStore();
-const { movies, moviesLoaded, errors } = toRefs(store);
-const { fetchMovies, fetchGenres, deleteMovie } = store;
-
-onMounted(() => {
-  fetchMovies();
-  if (!store.genresLoaded) fetchGenres();
-});
-
-/**
- * Resolves the display name of the genre associated with a movie.
- * @param {number} genreId - The ID of the genre.
- * @returns {string} The genre name, or an em-dash if not found.
- */
-const getGenreName = (genreId) => {
-  const genre = store.getGenreById(genreId);
-  return genre ? genre.name : '—';
-};
-
-/**
- * Navigate to the new movie creation page.
- */
-const navigateToNew = () => {
-  router.push({ name: 'catalog-movie-new' });
-};
-
-/**
- * Navigate to the movie editing page.
- * @param {number} id - The ID of the movie to edit.
- */
-const navigateToEdit = (id) => {
-  router.push({ name: 'catalog-movie-edit', params: { id } });
-};
-
-/**
- * Confirm and delete a movie.
- * @param {Object} movie - The movie to delete.
- */
-const confirmDelete = (movie) => {
-  confirm.require({
-    message: t('movies.confirm-delete', { title: movie.getTitle() }),
-    header: t('movies.delete-header'),
-    icon: 'pi pi-exclamation-triangle',
-    accept: () => { deleteMovie(movie); },
-  });
-};
+﻿<script setup>
+import {computed,onMounted,ref} from 'vue';
+import {useI18n} from 'vue-i18n';
+import {useBackend} from '../../../shared/application/use-backend.js';
+const {locale}=useI18n();const tr=(es,en)=>locale.value.startsWith('es')?es:en;
+const {run,busy,error}=useBackend();const movies=ref([]),genres=ref([]),search=ref(''),status=ref(''),genre=ref(''),pending=ref(null);
+const active=m=>String(m.status).toLowerCase()==='active'||m.status===0;
+const genreName=m=>genres.value.find(g=>String(g.id)===String(m.genre)||g.name===m.genre)?.name??m.genre;
+const filtered=computed(()=>movies.value.filter(m=>m.title.toLowerCase().includes(search.value.toLowerCase())&&(!status.value||active(m)===(status.value==='active'))&&(!genre.value||genreName(m)===genre.value)));
+const load=()=>run(async h=>{const [a,b]=await Promise.all([h.get('/movies'),h.get('/movies/genres')]);movies.value=a.data;genres.value=b.data;});
+const deactivate=async()=>{const id=pending.value.id;const ok=await run(async h=>{const {data}=await h.post(`/movies/${id}/${active(pending.value) ? "deactivation" : "activation"}`);movies.value=movies.value.map(m=>m.id===id?data:m);});if(ok)pending.value=null;};onMounted(load);
 </script>
+<template><section><div class="kc-stats"><div><small>{{tr('Películas registradas','Registered movies')}}</small><strong>{{movies.length}}</strong></div><div><small>{{tr('Activas','Active movies')}}</small><strong>{{movies.filter(active).length}}</strong></div><div><small>{{tr('Inactivas','Inactive movies')}}</small><strong>{{movies.filter(m=>!active(m)).length}}</strong></div></div><div class="kc-panel"><header class="kc-head"><div><h2>{{tr('Catálogo de películas','Movie Catalog')}}</h2><p>{{tr('Administra las películas disponibles.','Manage your available movies.')}}</p></div><router-link class="kc-primary" :to="{name:'catalog-movie-new'}">+ {{tr('Nueva película','New movie')}}</router-link></header><div class="kc-tools"><input v-model="search" :placeholder="tr('Buscar película...','Search movies...')"/><select v-model="genre"><option value="">{{tr('Todos los géneros','All genres')}}</option><option v-for="g in genres" :key="g.id">{{g.name}}</option></select><select v-model="status"><option value="">{{tr('Todos los estados','All statuses')}}</option><option value="active">{{tr('Activa','Active')}}</option><option value="inactive">{{tr('Inactiva','Inactive')}}</option></select><button @click="load" :disabled="busy"><i class="pi pi-refresh"/></button></div><p v-if="error" role="alert" class="kc-error">{{error}}</p><p v-if="busy">{{tr('Cargando...','Loading...')}}</p><div class="kc-scroll"><table><thead><tr><th>{{tr('Película','Movie')}}</th><th>{{tr('Género','Genre')}}</th><th>{{tr('Duración','Duration')}}</th><th>{{tr('Estado','Status')}}</th><th>{{tr('Acciones','Actions')}}</th></tr></thead><tbody><tr v-for="m in filtered" :key="m.id"><td><b>{{m.title}}</b></td><td>{{genreName(m)}}</td><td>{{m.durationMinutes}} min</td><td><span :class="['kc-status',{active:active(m)}]">{{active(m)?tr('Activa','Active'):tr('Inactiva','Inactive')}}</span></td><td><router-link class="kc-icon" :title="tr('Editar','Edit')" :to="{name:'catalog-movie-edit',params:{id:m.id}}"><i class="pi pi-pencil"/></router-link><button class="kc-icon" :title="active(m) ? tr('Desactivar','Deactivate') : tr('Activar','Activate')" @click="pending=m"><i class="pi pi-power-off" :style="{color:active(m)?'#34D6B0':'#9CA3AF'}"/></button></td></tr></tbody></table></div><p v-if="!busy&&!filtered.length">{{tr('No hay películas.','No movies found.')}}</p><div v-if="pending" class="kc-confirm"><p>{{active(pending)?tr('¿Desactivar','Deactivate'):tr('¿Activar','Activate')}} {{pending.title}}?</p><button @click="pending=null">{{tr('Cancelar','Cancel')}}</button> <button class="kc-primary" :disabled="busy" @click="deactivate">{{active(pending)?tr('Desactivar','Deactivate'):tr('Activar','Activate')}}</button></div></div></section></template>
 
-<template>
-  <div class="p-4">
-    <h1>{{ t('movies.title') }}</h1>
-    <pv-button :label="t('movies.new')" icon="pi pi-plus" class="mb-3" @click="navigateToNew"/>
-
-    <pv-data-table
-        :value="movies"
-        :loading="!moviesLoaded"
-        striped-rows
-        table-style="min-width: 50rem"
-        paginator
-        :rows="5"
-        :rows-per-page-options="[5, 10, 20]">
-      <pv-column :header="t('movies.id')">
-        <template #body="slotProps">{{ slotProps.data.getId() }}</template>
-      </pv-column>
-
-      <pv-column :header="t('movies.fields.title')">
-        <template #body="slotProps">{{ slotProps.data.getTitle() }}</template>
-      </pv-column>
-
-      <pv-column :header="t('movies.fields.duration')">
-        <template #body="slotProps">
-          {{ slotProps.data.getDuration().getMinutes() }} {{ t('movies.minutes') }}
-        </template>
-      </pv-column>
-
-      <pv-column :header="t('movies.fields.genre')">
-        <template #body="slotProps">{{ getGenreName(slotProps.data.getGenreId()) }}</template>
-      </pv-column>
-
-      <pv-column :header="t('movies.fields.status')">
-        <template #body="slotProps">{{ slotProps.data.getStatusAsString() }}</template>
-      </pv-column>
-
-      <pv-column :header="t('movies.actions')">
-        <template #body="slotProps">
-          <pv-button icon="pi pi-pencil" text rounded @click="navigateToEdit(slotProps.data.getId())"/>
-          <pv-button icon="pi pi-trash" text rounded severity="danger" @click="confirmDelete(slotProps.data)"/>
-        </template>
-      </pv-column>
-    </pv-data-table>
-
-    <div v-if="errors.length" class="text-red-500 mt-3">
-      {{ t('errors.occurred') }}: {{ errors.map(e => e.message).join(', ') }}
-    </div>
-
-    <pv-confirm-dialog/>
-  </div>
-</template>
-
-<style scoped>
-</style>
