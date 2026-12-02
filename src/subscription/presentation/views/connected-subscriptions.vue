@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useBackend } from '../../../shared/application/use-backend.js';
 import BackendRecords from '../../../shared/presentation/components/backend-records.vue';
@@ -12,6 +12,22 @@ const isSpanish = computed(() => locale.value.startsWith('es'));
 const tr = (es, en) => isSpanish.value ? es : en;
 
 const items = ref([]);
+const cinemas = ref([]);
+const cinemaEdits = ref({});
+const cinemaName = id => cinemas.value.find(c => c.id === id)?.name ?? items.value.find(s => s.cinemaId === id)?.cinemaName ?? `Cinema #${id}`;
+const effectiveStatus = item => normalizeStatus(item.status) === 'ACTIVE' && item.endDate && new Date(item.endDate).getTime() <= Date.now() ? 'EXPIRED' : normalizeStatus(item.status);
+const expiredCount = computed(() => items.value.filter(item => effectiveStatus(item) === 'EXPIRED').length);
+const renameCinema = async cinema => {
+  const name = (cinemaEdits.value[cinema.id] ?? cinema.name).trim();
+  if (!name || name.length > 150 || busy.value) return;
+  message.value = '';
+  const success = await run(async http => {
+    const { data } = await http.patch(`/cinemas/${cinema.id}`, { name });
+    cinemas.value = cinemas.value.map(c => c.id === cinema.id ? data : c);
+    delete cinemaEdits.value[cinema.id];
+  });
+  if (success) message.value = tr('Nombre actualizado.', 'Name updated.');
+};
 const plans = ref([]);
 const newPlans = ref({});
 const search = ref('');
@@ -23,12 +39,12 @@ const normalizeStatus = status =>
 
 const activeCount = computed(() =>
     items.value.filter(item =>
-        normalizeStatus(item.status) === 'ACTIVE'
+        effectiveStatus(item) === 'ACTIVE'
     ).length
 );
 
 const statuses = computed(() =>
-    [...new Set(items.value.map(item => item.status).filter(Boolean))]
+    [...new Set(items.value.map(effectiveStatus).filter(Boolean))]
 );
 
 const planName = id =>
@@ -46,6 +62,7 @@ const planPrice = id => {
 const statusLabel = status => {
   const labels = {
     ACTIVE: tr('Activa', 'Active'),
+    PASTDUE: tr('Pago pendiente', 'Past due'),
     PENDING: tr('Pendiente', 'Pending'),
     INACTIVE: tr('Inactiva', 'Inactive'),
     CANCELLED: tr('Cancelada', 'Cancelled'),
@@ -80,6 +97,8 @@ const filteredItems = computed(() => {
     const matchesSearch = [
       item.id,
       item.cinemaId,
+      cinemaName(item.cinemaId),
+      `#${item.cinemaId}`,
       planName(item.planId)
     ].some(value =>
         String(value ?? '').toLowerCase().includes(query)
@@ -87,7 +106,7 @@ const filteredItems = computed(() => {
 
     const matchesStatus =
         !statusFilter.value ||
-        item.status === statusFilter.value;
+        effectiveStatus(item) === statusFilter.value;
 
     return matchesSearch && matchesStatus;
   });
@@ -114,12 +133,14 @@ const load = () => {
   message.value = '';
 
   return run(async http => {
-    const [subscriptionsResponse, plansResponse] =
+    const [subscriptionsResponse, plansResponse, cinemasResponse] =
         await Promise.all([
           http.get('/subscriptions'),
-          http.get('/subscription-plans')
+          http.get('/subscription-plans'),
+          http.get('/cinemas')
         ]);
 
+    cinemas.value = cinemasResponse.data.value ?? cinemasResponse.data;
     items.value =
         subscriptionsResponse.data.value ??
         subscriptionsResponse.data;
@@ -136,15 +157,6 @@ const changePlan = async item => {
   if (!newPlanId || busy.value) return;
 
   message.value = '';
-
-  const confirmed = window.confirm(
-      tr(
-          '¿Deseas cambiar el plan de esta suscripción?',
-          'Do you want to change this subscription plan?'
-      )
-  );
-
-  if (!confirmed) return;
 
   const success = await run(async http => {
     await http.post(
@@ -173,6 +185,29 @@ const clearFilters = () => {
   statusFilter.value = '';
 };
 
+const dialog = ref(null);
+const mode = ref('');
+const selected = ref(null);
+const selectedCinema = computed(() => cinemas.value.find(c => c.id === selected.value?.cinemaId));
+const unassigned = computed(() => cinemas.value.filter(c => !items.value.some(s => s.cinemaId === c.id)));
+const openDialog = async (type, item) => {
+  message.value = '';
+  selected.value = item;
+  mode.value = type;
+  if (type === 'rename') cinemaEdits.value[item.cinemaId] = cinemaName(item.cinemaId);
+  if (type === 'plan') newPlans.value[item.id] = null;
+  await nextTick();
+  dialog.value?.showModal();
+};
+const closeDialog = () => { if (!busy.value) dialog.value?.close(); };
+const saveDialog = async () => {
+  if (mode.value === 'rename' && selectedCinema.value) {
+    await renameCinema(selectedCinema.value);
+  } else if (mode.value === 'plan') {
+    await changePlan(selected.value);
+  }
+  if (message.value && !error.value) closeDialog();
+};
 onMounted(load);
 </script>
 
@@ -219,13 +254,13 @@ onMounted(load);
       <article class="sb-stat">
         <div class="sb-stat-top">
                     <span>
-                        {{ tr('Suscripciones registradas', 'Total Subscriptions') }}
+                        {{ tr('Cines registrados', 'Registered cinemas') }}
                     </span>
 
           <i class="pi pi-id-card"/>
         </div>
 
-        <strong>{{ items.length }}</strong>
+        <strong>{{ cinemas.length }}</strong>
       </article>
 
       <article class="sb-stat">
@@ -243,13 +278,13 @@ onMounted(load);
       <article class="sb-stat">
         <div class="sb-stat-top">
                     <span>
-                        {{ tr('Planes disponibles', 'Available Plans') }}
+                        {{ tr('Suscripciones vencidas', 'Expired subscriptions') }}
                     </span>
 
           <i class="pi pi-box"/>
         </div>
 
-        <strong>{{ plans.length }}</strong>
+        <strong>{{ expiredCount }}</strong>
       </article>
     </div>
 
@@ -328,7 +363,7 @@ onMounted(load);
               v-model="search"
               class="sb-input"
               type="text"
-              :placeholder="tr('Buscar suscripción...', 'Search subscription...')"
+              :placeholder="tr('Buscar cine, ID o plan...', 'Search cinema, ID or plan...')"
           />
 
           <select
@@ -385,113 +420,58 @@ onMounted(load);
       </div>
     </article>
 
-    <div
-        v-if="filteredItems.length"
-        class="sb-grid"
-    >
-      <article
-          v-for="item in filteredItems"
-          :key="item.id"
-          class="sb-card"
-      >
-        <header class="sb-card-header">
-          <div>
-            <h2>{{ planName(item.planId) }}</h2>
-
-            <p>
-              {{ tr('Suscripción', 'Subscription') }}
-              #{{ item.id }}
-            </p>
-          </div>
-
-          <span
-              class="sb-status"
-              :class="statusClass(item.status)"
-          >
-                        {{ statusLabel(item.status) }}
-                    </span>
-        </header>
-
+    <article v-if="filteredItems.length" class="sb-card">
+      <div class="sb-table-wrapper sb-registry-table">
+        <table>
+          <thead><tr><th>Cinema ID</th><th>{{ tr('Cine', 'Cinema') }}</th><th>{{ tr('Plan', 'Plan') }}</th><th>{{ tr('Estado', 'Status') }}</th><th>{{ tr('Vencimiento', 'Expiration') }}</th><th>{{ tr('Acciones', 'Actions') }}</th></tr></thead>
+          <tbody>
+            <tr v-for="item in filteredItems" :key="item.id">
+              <td>#{{ item.cinemaId }}</td><td>{{ cinemaName(item.cinemaId) }}</td><td>{{ planName(item.planId) }}</td>
+              <td><span class="sb-status" :class="statusClass(effectiveStatus(item))">{{ statusLabel(effectiveStatus(item)) }}</span></td><td>{{ formatDate(item.endDate) }}</td>
+              <td><div class="sb-row-actions">
+                <button type="button" class="sb-icon-button" :title="tr('Editar nombre', 'Edit name')" :aria-label="tr('Editar nombre', 'Edit name')" :disabled="busy || !cinemas.some(c => c.id === item.cinemaId)" @click="openDialog('rename', item)"><i class="pi pi-pencil"/></button>
+                <button type="button" class="sb-icon-button" :title="tr('Cambiar plan', 'Change plan')" :aria-label="tr('Cambiar plan', 'Change plan')" :disabled="busy" @click="openDialog('plan', item)"><i class="pi pi-arrow-right-arrow-left"/></button>
+                <button type="button" class="sb-icon-button" :title="tr('Ver detalles', 'View details')" :aria-label="tr('Ver detalles', 'View details')" @click="openDialog('details', item)"><i class="pi pi-eye"/></button>
+              </div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+    <article v-if="unassigned.length" class="sb-card">
+      <header class="sb-card-header"><h2>{{ tr('Cines sin suscripción', 'Cinemas without subscriptions') }}</h2></header>
+      <div class="sb-card-body sb-cinema-list">
+        <div v-for="cinema in unassigned" :key="cinema.id" class="sb-cinema-row"><strong>#{{ cinema.id }}</strong><span>{{ cinema.name }}</span><button class="sb-icon-button" :aria-label="tr('Editar nombre', 'Edit name')" @click="openDialog('rename', { cinemaId: cinema.id })"><i class="pi pi-pencil"/></button></div>
+      </div>
+    </article>
+    <dialog ref="dialog" class="sb-modal" @cancel="busy && $event.preventDefault()">
+      <template v-if="selected">
+        <header class="sb-card-header"><div><h2>{{ mode === 'rename' ? tr('Editar cine', 'Edit cinema') : mode === 'plan' ? tr('Cambiar plan', 'Change plan') : tr('Detalles de suscripción', 'Subscription details') }}</h2><p>#{{ selected.cinemaId }} · {{ cinemaName(selected.cinemaId) }}</p></div><button type="button" class="sb-icon-button" :disabled="busy" :aria-label="tr('Cerrar', 'Close')" @click="closeDialog"><i class="pi pi-times"/></button></header>
         <div class="sb-card-body">
-          <div class="sb-information">
-            <div class="sb-info-item">
-              <span>Cinema ID</span>
-              <strong>#{{ item.cinemaId }}</strong>
-            </div>
-
-            <div class="sb-info-item">
-              <span>{{ tr('Precio del plan', 'Plan Price') }}</span>
-              <strong>{{ planPrice(item.planId) }}</strong>
-            </div>
-
-            <div class="sb-info-item">
-              <span>Plan ID</span>
-              <strong>#{{ item.planId }}</strong>
-            </div>
-
-            <div class="sb-info-item">
-              <span>{{ tr('Renovación', 'Renewal Date') }}</span>
-              <strong>{{ formatDate(item.endDate) }}</strong>
-            </div>
-          </div>
-
-          <form
-              class="sb-change-form"
-              @submit.prevent="changePlan(item)"
-          >
-            <div class="sb-field">
-              <label :for="`plan-${item.id}`">
-                {{ tr('Cambiar plan', 'Change Plan') }}
-              </label>
-
-              <select
-                  :id="`plan-${item.id}`"
-                  v-model="newPlans[item.id]"
-                  class="sb-select"
-                  required
-                  :disabled="busy || !availablePlans(item).length"
-              >
-                <option
-                    :value="null"
-                    disabled
-                >
-                  {{ tr('Seleccionar nuevo plan', 'Select New Plan') }}
-                </option>
-
-                <option
-                    v-for="plan in availablePlans(item)"
-                    :key="plan.id"
-                    :value="plan.id"
-                >
-                  {{ plan.name }} — ${{ plan.price }}
-                </option>
-              </select>
-            </div>
-
-            <div class="sb-actions">
-              <button
-                  type="submit"
-                  class="sb-button sb-primary"
-                  :disabled="busy || !newPlans[item.id]"
-              >
-                <i class="pi pi-arrow-right-arrow-left"/>
-
-                {{ tr('Actualizar plan', 'Update Plan') }}
-              </button>
-            </div>
+          <div v-if="error && mode !== 'details'" class="sb-alert sb-error" role="alert">{{ error }}</div>
+          <form v-if="mode !== 'details'" class="sb-modal-form" @submit.prevent="saveDialog">
+            <div v-if="mode === 'rename'" class="sb-field"><label for="sb-edit-name">{{ tr('Nombre del cine', 'Cinema name') }}</label><input id="sb-edit-name" v-model="cinemaEdits[selected.cinemaId]" class="sb-input" required maxlength="150" :disabled="busy"/></div>
+            <div v-else class="sb-field"><label for="sb-edit-plan">{{ tr('Nuevo plan', 'New plan') }}</label><p class="sb-modal-note">{{ tr('Plan actual', 'Current plan') }}: {{ planName(selected.planId) }} · {{ planPrice(selected.planId) }}</p><select id="sb-edit-plan" v-model="newPlans[selected.id]" class="sb-select" required :disabled="busy"><option :value="null" disabled>{{ tr('Seleccionar nuevo plan', 'Select new plan') }}</option><option v-for="plan in availablePlans(selected)" :key="plan.id" :value="plan.id">{{ plan.name }} — ${{ plan.price }}</option></select></div>
+            <div class="sb-actions"><button type="button" class="sb-button sb-secondary" :disabled="busy" @click="closeDialog">{{ tr('Cancelar', 'Cancel') }}</button><button type="submit" class="sb-button sb-primary" :disabled="busy || (mode === 'rename' ? !cinemaEdits[selected.cinemaId]?.trim() || cinemaEdits[selected.cinemaId]?.trim() === selectedCinema?.name : !newPlans[selected.id])">{{ busy ? tr('Guardando...', 'Saving...') : tr('Guardar cambios', 'Save changes') }}</button></div>
           </form>
-
-          <details class="sb-details">
-            <summary>
-              {{ tr('Información completa', 'Full Information') }}
-            </summary>
-
-            <div class="sb-details-content">
-              <BackendRecords :value="item"/>
-            </div>
-          </details>
+          <template v-else>
+            <div class="sb-information"><div class="sb-info-item"><span>{{ tr('Plan', 'Plan') }}</span><strong>{{ planName(selected.planId) }}</strong></div><div class="sb-info-item"><span>{{ tr('Precio', 'Price') }}</span><strong>{{ planPrice(selected.planId) }}</strong></div><div class="sb-info-item"><span>{{ tr('Estado', 'Status') }}</span><strong>{{ statusLabel(effectiveStatus(selected)) }}</strong></div><div class="sb-info-item"><span>{{ tr('Vencimiento', 'Expiration') }}</span><strong>{{ formatDate(selected.endDate) }}</strong></div></div>
+            <details class="sb-details"><summary>{{ tr('Información completa', 'Full information') }}</summary><div class="sb-details-content"><BackendRecords :value="{ ...selected, cinemaName: cinemaName(selected.cinemaId) }"/></div></details>
+          </template>
         </div>
-      </article>
-    </div>
+      </template>
+    </dialog>
   </section>
 </template>
+<style scoped>
+.sb-row-actions { display:flex; gap:8px; align-items:center; }
+.sb-icon-button { display:inline-grid; place-items:center; width:36px; height:36px; border:1px solid #343647; border-radius:8px; background:#1e202b; color:#c4b5fd; cursor:pointer; }
+.sb-icon-button:hover:not(:disabled) { border-color:#a78bfa; background:#29223e; }
+.sb-icon-button:disabled { opacity:.45; cursor:not-allowed; }
+.sb-modal { width:min(520px, calc(100% - 32px)); max-height:85vh; padding:0; border:1px solid #343647; border-radius:14px; background:#161720; color:#f1f1f5; overflow:auto; }
+.sb-modal::backdrop { background:rgba(0,0,0,.65); }
+.sb-modal-form { display:grid; gap:20px; }
+.sb-modal-note { color:#a5a7b8; font-size:13px; margin:0; }
+.sb-modal .sb-alert { margin-bottom:16px; }
+.sb-registry-table table { min-width:780px; }
+</style>

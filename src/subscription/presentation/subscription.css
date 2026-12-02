@@ -1195,3 +1195,13 @@
         text-align: center;
     }
 }
+.sb-registry-table { border: 0; border-radius: 0; }
+.sb-registry-table table { width: 100%; min-width: 620px; border-collapse: collapse; font-size: 13px; }
+.sb-registry-table th, .sb-registry-table td { padding: 15px 18px; text-align: left; border-bottom: 1px solid #292b3a; }
+.sb-registry-table th { color: #a5a7b8; background: #1c1d29; font-weight: 600; }
+.sb-registry-table tr:last-child td { border-bottom: 0; }
+.sb-cinema-list { display: grid; gap: 12px; }
+.sb-cinema-row { display: grid; grid-template-columns: 65px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
+.sb-field small { color: #a5a7b8; font-size: 12px; }
+@media (max-width: 550px) { .sb-cinema-row { grid-template-columns: 1fr; } }
+

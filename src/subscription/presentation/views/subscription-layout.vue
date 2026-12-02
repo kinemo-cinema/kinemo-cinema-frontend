@@ -16,6 +16,25 @@ const tr = (es, en) => isSpanish.value ? es : en;
 const currentStep = ref(1);
 const selectedPlan = ref(null);
 const cinemaId = ref(null);
+const cinemaName = ref('');
+const cinemas = ref([]);
+const cinemaMode = ref('new');
+const cinemasLoading = ref(false);
+const cinemasError = ref('');
+const savedCinema = ref(null);
+const chosenCinema = computed(() => cinemas.value.find(c => c.id === cinemaId.value));
+const displayCinema = computed(() => savedCinema.value?.name || (cinemaMode.value === 'existing' ? chosenCinema.value?.name : cinemaName.value.trim()));
+const displayId = computed(() => savedCinema.value?.id ?? (cinemaMode.value === 'existing' ? cinemaId.value : null));
+const loadCinemas = async () => {
+  if (!isManager()) return;
+  cinemasLoading.value = true;
+  cinemasError.value = '';
+  try {
+    const { data } = await api.http.get('/cinemas');
+    cinemas.value = data.value ?? data;
+  } catch (error) { cinemasError.value = error.message; }
+  finally { cinemasLoading.value = false; }
+};
 const createdSubscription = ref(null);
 const plans = ref([]);
 const plansLoading = ref(true);
@@ -136,6 +155,7 @@ const choosePlan = plan => {
 };
 
 const backToPlans = () => {
+  if (savedCinema.value) { cinemaMode.value = "existing"; cinemaId.value = savedCinema.value.id; savedCinema.value = null; }
   currentStep.value = 1;
   formError.value = '';
   scrollToTop();
@@ -146,10 +166,10 @@ const submitRequest = () => {
 
   formError.value = '';
 
-  if (!Number.isSafeInteger(cinemaId.value) || cinemaId.value < 1) {
+  if (cinemaMode.value === 'existing' ? !chosenCinema.value : !cinemaName.value.trim() || cinemaName.value.trim().length > 150) {
     formError.value = tr(
-        'Ingresa un identificador de cine válido.',
-        'Enter a valid cinema identifier.'
+        'Ingresa un nombre o selecciona un cine válido.',
+        'Enter a name or select a valid cinema.'
     );
     return;
   }
@@ -175,8 +195,13 @@ const registerSubscription = async () => {
   formError.value = '';
 
   try {
+    if (cinemaMode.value === 'new' && !savedCinema.value) {
+      const { data: cinema } = await api.http.post('/cinemas', { name: cinemaName.value.trim() });
+      savedCinema.value = cinema;
+      cinemas.value = [...cinemas.value, cinema];
+    }
     const { data } = await api.http.post('/subscriptions', {
-      cinemaId: cinemaId.value,
+      cinemaId: displayId.value,
       planId: selectedPlan.value.id
     });
 
@@ -185,7 +210,7 @@ const registerSubscription = async () => {
   } catch (error) {
     formError.value =
         error.response?.data?.detail ||
-        error.response?.data?.title ||
+        error.response?.data?.title || error.message ||
         tr(
             'No se pudo registrar la suscripción.',
             'Unable to register the subscription.'
@@ -200,7 +225,7 @@ const goToLogin = () => router.push('/');
 const steps = computed(() => [tr('Elegir plan', 'Choose plan'), tr('Información', 'Information'), tr('Pago simulado', 'Simulated payment'), tr('Confirmación', 'Confirmation')]);
 const goToManagement = () => router.push('/subscriptions/manage');
 
-onMounted(loadPlans);
+onMounted(() => { loadPlans(); loadCinemas(); });
 </script>
 
 <template>
@@ -461,13 +486,13 @@ onMounted(loadPlans);
             {{ tr('Tu información', 'Your Information') }}
           </p>
 
-          <h1>{{ tr('Identifica tu cine', 'Identify your cinema') }}</h1>
+          <h1>{{ tr('Configura tu cine', 'Configure your cinema') }}</h1>
 
           <p>
             {{
               tr(
-                  'Ingresa el identificador del cine para continuar.',
-                  'Enter the cinema identifier to continue.'
+                  'Registra un cine nuevo o selecciona uno existente.',
+                  'Register a new cinema or select an existing one.'
               )
             }}
           </p>
@@ -490,24 +515,26 @@ onMounted(loadPlans);
                   class="sb-checkout-form"
                   @submit.prevent="submitRequest"
               >
-                <div class="sb-field">
-                  <label for="cinema-id">
-                    {{ tr('Identificador del cine', 'Cinema ID') }}
-                  </label>
-
-                  <input
-                      id="cinema-id"
-                      v-model.number="cinemaId"
-                      class="sb-input"
-                      type="number"
-                      min="1"
-                      step="1"
-                      placeholder="1"
-                      required
-                      :disabled="submitting"
-                      aria-describedby="cinema-id-help"
-                  />
-                  <small id="cinema-id-help">{{ tr('Es el ID del cine, no el ID de tu usuario ni tu correo.', 'Use the cinema ID, not your user ID or email.') }}</small>
+                <div v-if="isManager()" class="sb-field">
+                  <label for="cinema-mode">{{ tr('Tipo de registro', 'Registration type') }}</label>
+                  <select id="cinema-mode" v-model="cinemaMode" class="sb-select" :disabled="!!savedCinema">
+                    <option value="new">{{ tr('Nuevo cine', 'New cinema') }}</option>
+                    <option value="existing">{{ tr('Cine existente', 'Existing cinema') }}</option>
+                  </select>
+                </div>
+                <div v-if="cinemaMode === 'existing'" class="sb-field">
+                  <label for="cinema-id">{{ tr('Seleccionar cine', 'Select cinema') }}</label>
+                  <select id="cinema-id" v-model="cinemaId" class="sb-select" required :disabled="cinemasLoading">
+                    <option :value="null" disabled>{{ tr('Selecciona un cine', 'Select a cinema') }}</option>
+                    <option v-for="cinema in cinemas" :key="cinema.id" :value="cinema.id">#{{ cinema.id }} — {{ cinema.name }}</option>
+                  </select>
+                  <div v-if="cinemasError" class="sb-alert sb-error">{{ cinemasError }} <button type="button" class="sb-button sb-secondary" @click="loadCinemas">{{ tr('Reintentar', 'Retry') }}</button></div>
+                </div>
+                <div v-else class="sb-field">
+                  <label for="cinema-name">{{ tr('Nombre del cine', 'Cinema name') }}</label>
+                  <input id="cinema-name" v-model="cinemaName" class="sb-input" required maxlength="150" :disabled="!!savedCinema" placeholder="Kinemo Lima" />
+                  <label>Cinema ID</label>
+                  <input class="sb-input" readonly :value="displayId ?? tr('Asignación automática', 'Automatically assigned')" />
                 </div>
 
                 <div
@@ -620,7 +647,8 @@ onMounted(loadPlans);
           <h2>{{ selectedPlan.name }}</h2>
           <div class="payment-price">{{ formatPrice(selectedPlan.price) }} <small>{{ tr('/ mes', '/ month') }}</small></div>
           <div class="sb-information">
-            <div class="sb-info-item"><span>Cinema ID</span><strong>#{{ cinemaId }}</strong></div>
+            <div class="sb-info-item"><span>{{ tr('Cine', 'Cinema') }}</span><strong>{{ displayCinema }}</strong></div>
+            <div class="sb-info-item"><span>Cinema ID</span><strong>{{ displayId == null ? tr('Por asignar', 'Pending assignment') : '#' + displayId }}</strong></div>
             <div class="sb-info-item"><span>{{ tr('Máximo de salas', 'Maximum screens') }}</span><strong>{{ selectedPlan.maxScreens }}</strong></div>
             <div class="sb-info-item"><span>{{ tr('Método de pago', 'Payment method') }}</span><strong>{{ tr('Simulación', 'Simulation') }}</strong></div>
             <div class="sb-info-item"><span>{{ tr('Cargo real', 'Actual charge') }}</span><strong>$0.00</strong></div>
@@ -640,7 +668,8 @@ onMounted(loadPlans);
           <div class="sb-information">
             <div v-if="createdSubscription?.id != null" class="sb-info-item"><span>{{ tr('ID de suscripción', 'Subscription ID') }}</span><strong>#{{ createdSubscription.id }}</strong></div>
             <div class="sb-info-item"><span>{{ tr('Plan seleccionado', 'Selected plan') }}</span><strong>{{ selectedPlan.name }}</strong></div>
-            <div class="sb-info-item"><span>Cinema ID</span><strong>#{{ cinemaId }}</strong></div>
+            <div class="sb-info-item"><span>{{ tr('Cine', 'Cinema') }}</span><strong>{{ displayCinema }}</strong></div>
+            <div class="sb-info-item"><span>Cinema ID</span><strong>{{ displayId == null ? tr('Por asignar', 'Pending assignment') : '#' + displayId }}</strong></div>
             <div class="sb-info-item"><span>{{ tr('Precio mensual', 'Monthly price') }}</span><strong>{{ formatPrice(selectedPlan.price) }}</strong></div>
             <div class="sb-info-item"><span>{{ tr('Máximo de salas', 'Maximum screens') }}</span><strong>{{ selectedPlan.maxScreens }}</strong></div>
           </div>
